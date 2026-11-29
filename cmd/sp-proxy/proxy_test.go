@@ -549,6 +549,9 @@ func TestProxiedPieceDropsClientParameters(t *testing.T) {
 	if gotAE != "identity" {
 		t.Fatalf("accept-encoding %q", gotAE)
 	}
+	if cc := res.Header.Get("Cache-Control"); cc != "private, no-store" {
+		t.Fatalf("cache-control %q", cc)
+	}
 }
 
 func TestRunProxyAppValidation(t *testing.T) {

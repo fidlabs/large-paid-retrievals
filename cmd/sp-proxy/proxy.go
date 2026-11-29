@@ -272,7 +272,12 @@ func newUpstreamProxy(upstreamURL *url.URL, logger *slog.Logger, upstreamHost st
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			rewriteUpstreamPieceRequest(pr, upstreamURL)
 		},
-		ModifyResponse: preserveUpstreamContentLength,
+		ModifyResponse: func(resp *http.Response) error {
+			// Piece bytes are authorized per request. Do not let a shared cache
+			// reuse a paid or HEAD response.
+			resp.Header.Set("Cache-Control", "private, no-store")
+			return preserveUpstreamContentLength(resp)
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			logger.Error("upstream proxy request failed", "host", upstreamHost, "port", upstreamPort, "path", r.URL.Path, "error", err)
 			http.Error(w, "bad gateway", http.StatusBadGateway)

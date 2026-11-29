@@ -55,6 +55,7 @@ func failPaymentRequired(w http.ResponseWriter, r *http.Request, deal *Deal, log
 	if deal != nil {
 		issueChallengeForDeal(w, r, deal, logger)
 	} else {
+		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("WWW-Authenticate", mpp.AuthScheme+` realm="`+mpp.RealmPrefix+r.Host+`", method="`+mpp.MethodID+`", intent="`+mpp.IntentID+`"`)
 	}
 	status := http.StatusPaymentRequired
