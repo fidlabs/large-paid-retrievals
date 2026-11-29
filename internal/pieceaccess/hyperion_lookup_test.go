@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -538,15 +539,40 @@ func TestHyperionLookupRejectsInvalidPieceCID(t *testing.T) {
 }
 
 func TestHyperionLookupTimeoutBoundsPagination(t *testing.T) {
+	// Each page is under LookupTimeout; the sum across pages must exceed it so a
+	// per-page deadline reset would incorrectly pass this test.
+	const (
+		lookupTimeout = 100 * time.Millisecond
+		pageDelay     = 45 * time.Millisecond
+		pagesCount    = 5
+	)
+	var pages atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
+		n := int(pages.Add(1))
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(pageDelay):
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": []map[string]any{
+				{
+					"dealId":        strconv.Itoa(n),
+					"providerId":    "f01",
+					"clientAddress": "0x0000000000000000000000000000000000000001",
+					"dealType":      "PRIVATE",
+					"active":        true,
+				},
+			},
+			"pagination": map[string]any{"page": n, "pagesCount": pagesCount, "totalCount": pagesCount},
+		})
 	}))
 	t.Cleanup(srv.Close)
 	lookup, err := NewHyperionLookup(HyperionLookupConfig{
 		BaseURL:       srv.URL,
 		ProviderID:    1,
 		HTTPClient:    srv.Client(),
-		LookupTimeout: 80 * time.Millisecond,
+		LookupTimeout: lookupTimeout,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -556,6 +582,9 @@ func TestHyperionLookupTimeoutBoundsPagination(t *testing.T) {
 	elapsed := time.Since(start)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("want deadline exceeded, got %v", err)
+	}
+	if got := pages.Load(); got < 2 {
+		t.Fatalf("pages=%d want at least 2 so the aggregate deadline is exercised", got)
 	}
 	if elapsed > 2*time.Second {
 		t.Fatalf("lookup ran for %s", elapsed)
