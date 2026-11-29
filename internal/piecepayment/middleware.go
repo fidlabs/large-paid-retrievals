@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,6 +60,12 @@ func (svc *RetrievalService) PiecePaymentMiddleware(MaxHeaderSize int) func(http
 				)
 			}
 			if rawHdr == "" {
+				if !svc.allowQuote(r) {
+					w.Header().Set("Retry-After", strconv.Itoa(int(quoteLimitWindow.Seconds())))
+					w.Header().Set("Cache-Control", "no-store")
+					writeProblem(w, http.StatusTooManyRequests, "rate-limited", "Too many quote requests; retry shortly")
+					return
+				}
 				// Probe upstream with HEAD for existence and piece size before quoting.
 				exists, status, pieceBytes := upstreamProbe(next, r)
 				if !exists {

@@ -98,6 +98,7 @@ type RetrievalService struct {
 
 	settleMu    sync.Mutex
 	settleLocks map[string]*settlementLockEntry
+	quotes      *quoteLimiter
 }
 
 func NewRetrievalService(cfg Config) *RetrievalService {
@@ -112,7 +113,15 @@ func NewRetrievalService(cfg Config) *RetrievalService {
 		cfg:         cfg,
 		logger:      logger,
 		settleLocks: make(map[string]*settlementLockEntry),
+		quotes:      newQuoteLimiter(),
 	}
+}
+
+func (s *RetrievalService) allowQuote(r *http.Request) bool {
+	if s == nil || s.quotes == nil {
+		return true
+	}
+	return s.quotes.allow(clientIP(r))
 }
 
 func (s *RetrievalService) IssueQuote(r *http.Request, cid string, pieceBytes int64) (*QuoteOutcome, error) {
