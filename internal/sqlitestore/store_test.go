@@ -2,13 +2,17 @@ package sqlitestore_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
 
 	pp "github.com/fidlabs/paid-retrievals/internal/piecepayment"
 	"github.com/fidlabs/paid-retrievals/internal/sqlitestore"
+
+	_ "modernc.org/sqlite"
 )
 
 func openTestStore(t *testing.T) *sqlitestore.Store {
@@ -38,18 +42,56 @@ func TestOpenStoreAndMigrateIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	v1, err := s1.SchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v1 != sqlitestore.CurrentSchemaVersion {
+		t.Fatalf("schema version after first open: got %d want %d", v1, sqlitestore.CurrentSchemaVersion)
+	}
 	if err := s1.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	// Re-open same file: migrate must tolerate existing schema (incl. duplicate payee_0x ALTER).
+	// Re-open same file: migrate must be a no-op at CurrentSchemaVersion.
 	s2, err := sqlitestore.OpenStore(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s2.Close()
 
+	v2, err := s2.SchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v2 != sqlitestore.CurrentSchemaVersion {
+		t.Fatalf("schema version after reopen: got %d want %d", v2, sqlitestore.CurrentSchemaVersion)
+	}
+
 	seedDeal(t, s2, "11111111-2222-3333-4444-555555555555", "0xClient", "bafytest", "0.01", "0xPayee")
+}
+
+func TestOpenStoreRejectsNewerSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sp.db")
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	future := sqlitestore.CurrentSchemaVersion + 1
+	// PRAGMA user_version does not accept bound parameters.
+	if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, future)); err != nil {
+		_ = db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = sqlitestore.OpenStore(path)
+	if !errors.Is(err, sqlitestore.ErrSchemaTooNew) {
+		t.Fatalf("got %v, want ErrSchemaTooNew", err)
+	}
 }
 
 func TestOpenStoreMemory(t *testing.T) {
