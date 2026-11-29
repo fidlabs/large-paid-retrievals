@@ -478,6 +478,79 @@ func TestBuildProxyHandlerRoutes(t *testing.T) {
 	})
 }
 
+func TestProxiedPieceDropsClientParameters(t *testing.T) {
+	const testCID = "bafytestpiece"
+	var gotPath, gotQuery, gotAuth, gotXFF, gotCookie, gotClient, gotRange, gotAE string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotQuery = r.URL.RawQuery
+		gotAuth = r.Header.Get("Authorization")
+		gotXFF = r.Header.Get("X-Forwarded-For")
+		gotCookie = r.Header.Get("Cookie")
+		gotClient = r.Header.Get("X-Client-Address")
+		gotRange = r.Header.Get("Range")
+		gotAE = r.Header.Get("Accept-Encoding")
+		w.Header().Set("Content-Length", "13")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer upstream.Close()
+
+	upURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, port := upstreamHostPort(t, upstream.URL)
+	settings := proxyAppSettings{
+		PriceUSDFCPerGB: "0.01",
+		ClientQuery:     "client",
+		ClientHeader:    "X-Client-Address",
+		MaxSkewSec:      30,
+	}
+	h, err := buildProxyHandler(upURL, host, port, openTestStore(t), defaultStubFilpay(), testQuotePayee0x, settings, testLogger(), publicDealLookup{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/"+testCID+"?client=0x5555555555555555555555555555555555555555&admin=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Payment secret")
+	req.Header.Set("X-Forwarded-For", "1.2.3.4")
+	req.Header.Set("Cookie", "session=abc")
+	req.Header.Set("X-Client-Address", "0x5555555555555555555555555555555555555555")
+	req.Header.Set("Range", "bytes=0-1")
+	req.Header.Set("Accept-Encoding", "gzip")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	if gotPath != "/piece/"+testCID {
+		t.Fatalf("path %q", gotPath)
+	}
+	if gotQuery != "" {
+		t.Fatalf("query %q", gotQuery)
+	}
+	if gotAuth != "" || gotCookie != "" || gotClient != "" {
+		t.Fatalf("forwarded auth=%q cookie=%q client=%q", gotAuth, gotCookie, gotClient)
+	}
+	if strings.Contains(gotXFF, "1.2.3.4") {
+		t.Fatalf("spoofed X-Forwarded-For forwarded: %q", gotXFF)
+	}
+	if gotRange != "bytes=0-1" {
+		t.Fatalf("range %q", gotRange)
+	}
+	if gotAE != "identity" {
+		t.Fatalf("accept-encoding %q", gotAE)
+	}
+}
+
 func TestRunProxyAppValidation(t *testing.T) {
 	defer restoreProxyHooks(t)()
 

@@ -16,10 +16,21 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/fidlabs/paid-retrievals/internal/dealstore"
 	"github.com/fidlabs/paid-retrievals/internal/filpay"
+	"github.com/fidlabs/paid-retrievals/internal/mpp"
 	"github.com/fidlabs/paid-retrievals/internal/pieceaccess"
 	piecepayment "github.com/fidlabs/paid-retrievals/internal/piecepayment"
 	"github.com/fidlabs/paid-retrievals/internal/sqlitestore"
 )
+
+// upstreamPassthroughHeaders are the only client headers forwarded to Curio/Boost.
+// Authorization, cookies, and client-identity headers stay on the proxy: the
+// upstream piece server is not the access or payment boundary.
+var upstreamPassthroughHeaders = []string{
+	"Range",
+	"If-Range",
+	"Accept",
+	"User-Agent",
+}
 
 type proxyAppSettings struct {
 	Listen              string
@@ -107,12 +118,7 @@ func buildProxyHandler(
 	logger *slog.Logger,
 	dealLookup pieceaccess.DealLookup,
 ) (http.Handler, error) {
-	upstreamProxy := httputil.NewSingleHostReverseProxy(upstreamURL)
-	upstreamProxy.ModifyResponse = preserveUpstreamContentLength
-	upstreamProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		logger.Error("upstream proxy request failed", "host", upstreamHost, "port", upstreamPort, "path", r.URL.Path, "error", err)
-		http.Error(w, "bad gateway", http.StatusBadGateway)
-	}
+	upstreamProxy := newUpstreamProxy(upstreamURL, logger, upstreamHost, upstreamPort)
 
 	filTrace := settings.PayDebug || settings.Verbose
 	config := piecepayment.Config{
@@ -256,6 +262,68 @@ func runProxyApp(settings proxyAppSettings) error {
 	startPayeeWithdrawWorker(fc, settings.PayWithdrawInterval, logger)
 
 	return proxyListenAndServe(settings.Listen, handler)
+}
+
+// newUpstreamProxy dials the configured upstream only. The outbound request is
+// always GET/HEAD /piece/<cid> with an empty query. Client query parameters and
+// credentials are not forwarded.
+func newUpstreamProxy(upstreamURL *url.URL, logger *slog.Logger, upstreamHost string, upstreamPort int) *httputil.ReverseProxy {
+	return &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			rewriteUpstreamPieceRequest(pr, upstreamURL)
+		},
+		ModifyResponse: preserveUpstreamContentLength,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			logger.Error("upstream proxy request failed", "host", upstreamHost, "port", upstreamPort, "path", r.URL.Path, "error", err)
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+		},
+	}
+}
+
+func rewriteUpstreamPieceRequest(pr *httputil.ProxyRequest, upstreamURL *url.URL) {
+	pr.SetURL(upstreamURL)
+	// Match NewSingleHostReverseProxy: dial upstreamURL, keep the public Host.
+	pr.Out.Host = pr.In.Host
+	pr.Out.URL.RawQuery = ""
+	pr.Out.URL.ForceQuery = false
+	cid, ok := upstreamPieceCID(pr.In.URL.Path)
+	if !ok {
+		pr.Out.URL.Path = "/piece/"
+	} else {
+		pr.Out.URL.Path = "/piece/" + cid
+	}
+	pr.Out.URL.RawPath = ""
+	pr.Out.Body = http.NoBody
+	pr.Out.ContentLength = 0
+	pr.Out.GetBody = nil
+	pr.Out.Header = forwardedUpstreamHeaders(pr.Out.Header)
+	// SetXForwarded records this proxy's client, not a client-supplied X-Forwarded-For.
+	pr.SetXForwarded()
+}
+
+func upstreamPieceCID(path string) (string, bool) {
+	const prefix = "/piece/"
+	if !strings.HasPrefix(path, prefix) {
+		return "", false
+	}
+	cid := strings.TrimPrefix(path, prefix)
+	if !mpp.ValidPieceCID(cid) {
+		return "", false
+	}
+	return cid, true
+}
+
+func forwardedUpstreamHeaders(in http.Header) http.Header {
+	out := make(http.Header, len(upstreamPassthroughHeaders)+1)
+	for _, name := range upstreamPassthroughHeaders {
+		if vs := in.Values(name); len(vs) > 0 {
+			copied := make([]string, len(vs))
+			copy(copied, vs)
+			out[http.CanonicalHeaderKey(name)] = copied
+		}
+	}
+	out.Set("Accept-Encoding", "identity")
+	return out
 }
 
 func buildPieceHandler(access *pieceaccess.Authorizer, svc *piecepayment.RetrievalService, upstream http.Handler) http.Handler {
