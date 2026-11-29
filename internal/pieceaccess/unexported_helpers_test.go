@@ -410,18 +410,20 @@ func TestMiddlewareSkipsLookupForInvalidPieceCID(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/short?x=1", nil)
-	h.ServeHTTP(httptest.NewRecorder(), req)
+	for _, bad := range []string{"/piece/short?x=1", "/piece/not-a-cid-but-long-enough", "/piece/baga6ea4seaqabc"} {
+		req := httptest.NewRequest(http.MethodGet, bad, nil)
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
 	if lookup.calls != 0 {
 		t.Fatalf("lookup calls=%d", lookup.calls)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	h.ServeHTTP(httptest.NewRecorder(), req)
-	if lookup.calls != 1 || lookup.cid != "baga6ea4seaqabc" {
+	if lookup.calls != 1 || lookup.cid != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
 		t.Fatalf("calls=%d cid=%q", lookup.calls, lookup.cid)
 	}
-	if upstream != 2 {
+	if upstream != 4 {
 		t.Fatalf("upstream hits=%d", upstream)
 	}
 }
@@ -433,9 +435,11 @@ func TestParsePiecePath(t *testing.T) {
 		ok   bool
 		cid  string
 	}{
-		{"/piece/baga6ea4seaqabc", true, "baga6ea4seaqabc"},
+		{"/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", true, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli"},
 		{"/piece/baga", false, ""},
 		{"/piece/short", false, ""},
+		{"/piece/not-a-cid-but-long-enough", false, ""},
+		{"/piece/baga6ea4seaqabc", false, ""},
 		{"/healthz", false, ""},
 		{"/piece/", false, ""},
 		{"/piece/a/b", false, ""},

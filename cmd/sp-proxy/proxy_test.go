@@ -334,7 +334,7 @@ func TestBuildProxyHandlerAccessBeforePayment(t *testing.T) {
 	})
 
 	t.Run("HEAD passthrough", func(t *testing.T) {
-		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafytestpiece", nil)
+		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -454,7 +454,7 @@ func TestBuildProxyHandlerRoutes(t *testing.T) {
 	})
 
 	t.Run("piece HEAD proxied to upstream", func(t *testing.T) {
-		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafytestpiece", nil)
+		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -498,7 +498,7 @@ func TestBuildProxyHandlerRoutes(t *testing.T) {
 }
 
 func TestProxiedPieceDropsClientParameters(t *testing.T) {
-	const testCID = "bafytestpiece"
+	const testCID = "bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley"
 	var gotPath, gotQuery, gotAuth, gotXFF, gotCookie, gotClient, gotRange, gotAE string
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path

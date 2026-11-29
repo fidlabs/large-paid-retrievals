@@ -54,7 +54,7 @@ func TestMiddlewarePassthrough(t *testing.T) {
 	lookup := &stubLookup{deal: &pieceaccess.Deal{DealID: "1", DealType: pieceaccess.DealTypePublic}}
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -85,7 +85,7 @@ func TestMiddlewareSetsAccessContext(t *testing.T) {
 
 	lookup := &stubLookup{deal: &pieceaccess.Deal{DealID: "1", DealType: pieceaccess.DealTypePublic}}
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -117,7 +117,7 @@ func TestMiddlewareRunsBeforePayment(t *testing.T) {
 	lookup := &stubLookup{deal: &pieceaccess.Deal{DealID: "1", DealType: pieceaccess.DealTypePublic}}
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(payment)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -148,7 +148,7 @@ func TestPaymentBeforeAccessLeavesContextUnset(t *testing.T) {
 		access.Middleware(upstream).ServeHTTP(w, r)
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	payment.ServeHTTP(rec, req)
 
@@ -189,13 +189,13 @@ func TestMiddlewareLookupLogsDeal(t *testing.T) {
 
 	handler := testCredentialAuthorizer(lookup, pieceaccess.WithLogger(logger)).Middleware(next)
 
-	token := mustOwnerCredential(t, ownerKey, 7, "baga6ea4seaqabc", time.Now().Add(time.Hour).Unix(), 314159)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	token := mustOwnerCredential(t, ownerKey, 7, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", time.Now().Add(time.Hour).Unix(), 314159)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	addRetrievalProof(req, token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if lookup.cid != "baga6ea4seaqabc" {
+	if lookup.cid != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
 		t.Fatalf("lookup cid = %q", lookup.cid)
 	}
 	if gotDeal == nil || gotDeal.DealID != "7" {
@@ -231,7 +231,7 @@ func TestMiddlewareLookupNotFoundContinues(t *testing.T) {
 		pieceaccess.WithLogger(logger),
 	).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -261,7 +261,7 @@ func TestMiddlewareLookupErrorDenied(t *testing.T) {
 		pieceaccess.WithLogger(logger),
 	).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -290,7 +290,7 @@ func TestMiddlewareLookupErrorHEADAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if !called || rec.Code != http.StatusOK {
@@ -309,7 +309,7 @@ func TestMiddlewareHEADSkipsCredentialAndLookup(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		}),
 	)
-	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	req.Header.Set("Authorization", "RetrievalProof not-a-valid-token")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -358,8 +358,8 @@ func TestMiddlewarePrivateDealOwnerAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := testCredentialAuthorizer(lookup).Middleware(next)
-	token := mustOwnerCredential(t, ownerKey, 1, "baga6ea4seaqabc", time.Now().Add(time.Hour).Unix(), 314159)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	token := mustOwnerCredential(t, ownerKey, 1, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", time.Now().Add(time.Hour).Unix(), 314159)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	addRetrievalProof(req, token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -388,8 +388,8 @@ func TestMiddlewareMultiplePrivateDealsMatchingOwnerAllowed(t *testing.T) {
 	handler := testCredentialAuthorizer(lookup).Middleware(next)
 
 	// Owner B must be allowed even when listed second (not the "picked" first deal).
-	token := mustOwnerCredential(t, ownerBKey, 2, "baga6ea4seaqabc", time.Now().Add(time.Hour).Unix(), 314159)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	token := mustOwnerCredential(t, ownerBKey, 2, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", time.Now().Add(time.Hour).Unix(), 314159)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	addRetrievalProof(req, token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -416,7 +416,7 @@ func TestMiddlewareMultiplePrivateDealsPrefersPublic(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -443,7 +443,7 @@ func TestMiddlewarePrivateDealOtherDenied(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client="+other, nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+other, nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if called {
@@ -469,7 +469,7 @@ func TestMiddlewarePrivateDealHEADAllowedWithoutClient(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if !called || rec.Code != http.StatusOK {
@@ -487,7 +487,7 @@ func TestMiddlewarePrivateDealHEADAllowedWithRetrievalOrPayment(t *testing.T) {
 		DealType: pieceaccess.DealTypePrivate,
 	}}
 	now := time.Now().Unix()
-	proof, voucher := mustDelegatedCredential(t, ownerKey, granteeKey, 1001, "baga6ea4seaqabc", now, now+3600, now+86400, 314159)
+	proof, voucher := mustDelegatedCredential(t, ownerKey, granteeKey, 1001, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", now, now+3600, now+86400, 314159)
 	handler := testCredentialAuthorizer(lookup).Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -498,7 +498,7 @@ func TestMiddlewarePrivateDealHEADAllowedWithRetrievalOrPayment(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc", nil)
+		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 		req.Header.Set("Authorization", authz)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -509,7 +509,7 @@ func TestMiddlewarePrivateDealHEADAllowedWithRetrievalOrPayment(t *testing.T) {
 
 	t.Run("retrieval_and_client", func(t *testing.T) {
 		t.Parallel()
-		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc?client="+grantee.Hex(), nil)
+		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+grantee.Hex(), nil)
 		addRetrievalProof(req, proof)
 		addRetrievalVoucher(req, voucher)
 		rec := httptest.NewRecorder()
@@ -521,7 +521,7 @@ func TestMiddlewarePrivateDealHEADAllowedWithRetrievalOrPayment(t *testing.T) {
 
 	t.Run("retrieval_without_client", func(t *testing.T) {
 		t.Parallel()
-		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqabc", nil)
+		req := httptest.NewRequest(http.MethodHead, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 		addRetrievalProof(req, proof)
 		addRetrievalVoucher(req, voucher)
 		rec := httptest.NewRecorder()
@@ -547,7 +547,7 @@ func TestMiddlewarePrivateDealAnonymousGETDenied(t *testing.T) {
 		w.WriteHeader(http.StatusPaymentRequired)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if called {
@@ -573,7 +573,7 @@ func TestMiddlewarePrivateDealOwnerQueryAloneDenied(t *testing.T) {
 		w.WriteHeader(http.StatusPaymentRequired)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client="+owner.Hex(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+owner.Hex(), nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if called {
@@ -600,7 +600,7 @@ func TestMiddlewarePublicDealOtherAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusPaymentRequired)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client="+other, nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+other, nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if !called || rec.Code != http.StatusPaymentRequired {
@@ -624,7 +624,7 @@ func TestMiddlewarePaidGETPublicAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client="+other, nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+other, nil)
 	req.Header.Set("Authorization", "Payment unused")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -648,12 +648,12 @@ func TestMiddlewarePaidGETPrivateOwnerAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := testCredentialAuthorizer(lookup).Middleware(next)
-	token := mustOwnerCredential(t, ownerKey, 1, "baga6ea4seaqabc", time.Now().Add(time.Hour).Unix(), 314159)
+	token := mustOwnerCredential(t, ownerKey, 1, "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", time.Now().Add(time.Hour).Unix(), 314159)
 	authz, err := paymentAuth(owner.Hex())
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	addRetrievalProof(req, token)
 	req.Header.Add("Authorization", authz)
 	rec := httptest.NewRecorder()
@@ -679,7 +679,7 @@ func TestMiddlewarePaidGETPrivateOtherDenied(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client="+other, nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client="+other, nil)
 	req.Header.Set("Authorization", "Payment unused")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -700,7 +700,7 @@ func TestMiddlewarePaidGETNoDealDenied(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
 	req.Header.Set("Authorization", "Payment unused")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -721,7 +721,7 @@ func TestMiddlewarePaidGETLookupErrorDenied(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
 	req.Header.Set("Authorization", "Payment unused")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -741,14 +741,14 @@ func TestMiddlewareUnknownDealType(t *testing.T) {
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("unpaid unknown type should pass, code=%d", rec.Code)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
+	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli?client=0xAF6C83b9D33DdEAD8810011abb5cA1Cfc2d8754a", nil)
 	req.Header.Set("Authorization", "Payment unused")
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -775,7 +775,7 @@ func TestMiddlewareWithClientIdentityHeaderAloneDenied(t *testing.T) {
 		pieceaccess.WithClientIdentity("wallet", "X-Wallet"),
 	).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	req.Header.Set("X-Wallet", owner.Hex())
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -806,7 +806,7 @@ func TestMiddlewareRequesterFromAuthorizationAloneDenied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	req.Header.Set("Authorization", authz)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -840,7 +840,7 @@ func TestMiddlewareAuthorizationDecodeFailures(t *testing.T) {
 	})
 	handler := pieceaccess.NewAuthorizer(pieceaccess.WithDealLookup(lookup)).Middleware(next)
 
-	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	req.Header.Set("Authorization", "Payment !!!")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -852,7 +852,7 @@ func TestMiddlewareAuthorizationDecodeFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	req.Header.Set("Authorization", badClient)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -924,7 +924,7 @@ func paymentAuth(client string) (string, error) {
 			ClientAddress: client,
 			CID:           "bafkreic3gqso3booyry4fwc5wfnhaio574lami3am6nv4k6q6u2legzzdm",
 			Method:        http.MethodGet,
-			Path:          "/piece/baga6ea4seaqabc",
+			Path:          "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli",
 			Host:          "127.0.0.1:8787",
 			Nonce:         "n1",
 			SigType:       mpp.SigTypeEVM,

@@ -40,7 +40,7 @@ func TestWriteProblemTitles(t *testing.T) {
 
 func TestFailPaymentRequiredNoStoreWithoutDeal(t *testing.T) {
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/piece/bafytestpiece", nil)
+	req := httptest.NewRequest(http.MethodGet, "/piece/bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley", nil)
 	req.Host = "sp.example"
 	failPaymentRequired(rec, req, nil, slog.Default(), "invalid-challenge", "Challenge is unknown or expired")
 	if rec.Header().Get("Cache-Control") != "no-store" {

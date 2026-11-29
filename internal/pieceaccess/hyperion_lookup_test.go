@@ -99,7 +99,7 @@ func TestHyperionLookupEarlyOutOnPublic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestHyperionLookupContinuesPastMatchingPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", owner)
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestHyperionLookupReturnsAllPrivateWhenNoPublic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", owner)
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestHyperionLookupReturnsAllDeals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestHyperionLookupPaginatesAllPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestHyperionLookupPaginatesWithoutPagesCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestHyperionLookupFiltersProviderClientSide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +349,7 @@ func TestHyperionLookupNotFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if !errors.Is(err, ErrDealNotFound) {
 		t.Fatalf("got %v", err)
 	}
@@ -429,7 +429,7 @@ func TestHyperionLookupHTTPErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 		if err == nil || !strings.Contains(err.Error(), "HTTP 502") {
 			t.Fatalf("got %v", err)
 		}
@@ -446,7 +446,7 @@ func TestHyperionLookupHTTPErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 		if err == nil || !strings.Contains(err.Error(), "decode") {
 			t.Fatalf("got %v", err)
 		}
@@ -459,7 +459,7 @@ func TestHyperionLookupHTTPErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+		_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 		if err == nil || !strings.Contains(err.Error(), "Hyperion GET") {
 			t.Fatalf("got %v", err)
 		}
@@ -488,7 +488,7 @@ func TestHyperionLookupDealIDFormsAndBadProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	deals, err := lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestHyperionLookupDealIDFormsAndBadProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	if err == nil || !strings.Contains(err.Error(), "providerId") {
 		t.Fatalf("got %v", err)
 	}
@@ -526,9 +526,11 @@ func TestHyperionLookupRejectsInvalidPieceCID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = lookup.LookupByPieceCID(context.Background(), "short", common.Address{})
-	if err == nil || !strings.Contains(err.Error(), "invalid piece CID") {
-		t.Fatalf("got %v", err)
+	for _, bad := range []string{"short", "not-a-cid-but-long-enough", "baga6ea4seaqabc"} {
+		_, err = lookup.LookupByPieceCID(context.Background(), bad, common.Address{})
+		if err == nil || !strings.Contains(err.Error(), "invalid piece CID") {
+			t.Fatalf("%q: got %v", bad, err)
+		}
 	}
 	if calls != 0 {
 		t.Fatalf("hyperion calls=%d", calls)
@@ -537,8 +539,7 @@ func TestHyperionLookupRejectsInvalidPieceCID(t *testing.T) {
 
 func TestHyperionLookupTimeoutBoundsPagination(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(300 * time.Millisecond)
-		w.WriteHeader(http.StatusOK)
+		<-r.Context().Done()
 	}))
 	t.Cleanup(srv.Close)
 	lookup, err := NewHyperionLookup(HyperionLookupConfig{
@@ -551,10 +552,10 @@ func TestHyperionLookupTimeoutBoundsPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", common.Address{})
 	elapsed := time.Since(start)
-	if err == nil {
-		t.Fatal("expected timeout")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("want deadline exceeded, got %v", err)
 	}
 	if elapsed > 2*time.Second {
 		t.Fatalf("lookup ran for %s", elapsed)
