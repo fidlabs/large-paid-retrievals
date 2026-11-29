@@ -229,6 +229,25 @@ func TestReverseProxyPreservesChunkedUpstream(t *testing.T) {
 	}
 }
 
+func TestNewProxyServerTimeouts(t *testing.T) {
+	srv := newProxyServer(":8787", http.NewServeMux())
+	if srv.ReadHeaderTimeout != 5*time.Second {
+		t.Fatalf("ReadHeaderTimeout %s", srv.ReadHeaderTimeout)
+	}
+	if srv.ReadTimeout != 15*time.Second {
+		t.Fatalf("ReadTimeout %s", srv.ReadTimeout)
+	}
+	if srv.IdleTimeout != 60*time.Second {
+		t.Fatalf("IdleTimeout %s", srv.IdleTimeout)
+	}
+	if srv.WriteTimeout != 0 {
+		t.Fatal("WriteTimeout would cut off large piece downloads")
+	}
+	if srv.Addr != ":8787" {
+		t.Fatalf("addr %q", srv.Addr)
+	}
+}
+
 func TestValidateUpstream(t *testing.T) {
 	if _, err := validateUpstream("", 8788); err == nil {
 		t.Fatal("expected empty host error")

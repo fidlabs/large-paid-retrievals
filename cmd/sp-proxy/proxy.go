@@ -201,6 +201,28 @@ func newPorepDealLookup(_ context.Context, settings proxyAppSettings, logger *sl
 	return lookup, func() {}, nil
 }
 
+const (
+	proxyReadHeaderTimeout = 5 * time.Second
+	proxyReadTimeout       = 15 * time.Second
+	proxyIdleTimeout       = 60 * time.Second
+)
+
+// serveProxy is the public listener. WriteTimeout is left unset so a large
+// piece download is not cut off; slow request headers and idle keep-alives are.
+func serveProxy(addr string, handler http.Handler) error {
+	return newProxyServer(addr, handler).ListenAndServe()
+}
+
+func newProxyServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: proxyReadHeaderTimeout,
+		ReadTimeout:       proxyReadTimeout,
+		IdleTimeout:       proxyIdleTimeout,
+	}
+}
+
 func runProxyApp(settings proxyAppSettings) error {
 	upstreamURL, err := validateUpstream(settings.UpstreamHost, settings.UpstreamPort)
 	if err != nil {
