@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -510,6 +511,53 @@ func TestHyperionLookupDealIDFormsAndBadProvider(t *testing.T) {
 	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
 	if err == nil || !strings.Contains(err.Error(), "providerId") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestHyperionLookupRejectsInvalidPieceCID(t *testing.T) {
+	t.Parallel()
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	lookup, err := NewHyperionLookup(HyperionLookupConfig{BaseURL: srv.URL, ProviderID: 1, HTTPClient: srv.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = lookup.LookupByPieceCID(context.Background(), "short", common.Address{})
+	if err == nil || !strings.Contains(err.Error(), "invalid piece CID") {
+		t.Fatalf("got %v", err)
+	}
+	if calls != 0 {
+		t.Fatalf("hyperion calls=%d", calls)
+	}
+}
+
+func TestHyperionLookupTimeoutBoundsPagination(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	lookup, err := NewHyperionLookup(HyperionLookupConfig{
+		BaseURL:       srv.URL,
+		ProviderID:    1,
+		HTTPClient:    srv.Client(),
+		LookupTimeout: 80 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, err = lookup.LookupByPieceCID(context.Background(), "baga6ea4seaqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", common.Address{})
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatal("expected timeout")
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("lookup ran for %s", elapsed)
 	}
 }
 

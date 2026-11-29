@@ -4,12 +4,9 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"regexp"
 
 	"github.com/fidlabs/paid-retrievals/internal/mpp"
 )
-
-var cidPattern = regexp.MustCompile(`^[a-zA-Z0-9._:-]{8,256}$`)
 
 const (
 	problemBase = "https://paymentauth.org/problems/"

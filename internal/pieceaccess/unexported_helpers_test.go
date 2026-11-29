@@ -3,6 +3,7 @@
 package pieceaccess
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -389,6 +390,42 @@ func TestAuthTokensForSchemeEdge(t *testing.T) {
 	}
 }
 
+type countingLookup struct {
+	calls int
+	cid   string
+}
+
+func (c *countingLookup) LookupByPieceCID(_ context.Context, pieceCID string, _ common.Address) ([]*Deal, error) {
+	c.calls++
+	c.cid = pieceCID
+	return nil, ErrDealNotFound
+}
+
+func TestMiddlewareSkipsLookupForInvalidPieceCID(t *testing.T) {
+	t.Parallel()
+	lookup := &countingLookup{}
+	var upstream int
+	h := NewAuthorizer(WithDealLookup(lookup)).Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstream++
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/piece/short?x=1", nil)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if lookup.calls != 0 {
+		t.Fatalf("lookup calls=%d", lookup.calls)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqabc", nil)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if lookup.calls != 1 || lookup.cid != "baga6ea4seaqabc" {
+		t.Fatalf("calls=%d cid=%q", lookup.calls, lookup.cid)
+	}
+	if upstream != 2 {
+		t.Fatalf("upstream hits=%d", upstream)
+	}
+}
+
 func TestParsePiecePath(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -396,7 +433,9 @@ func TestParsePiecePath(t *testing.T) {
 		ok   bool
 		cid  string
 	}{
-		{"/piece/baga", true, "baga"},
+		{"/piece/baga6ea4seaqabc", true, "baga6ea4seaqabc"},
+		{"/piece/baga", false, ""},
+		{"/piece/short", false, ""},
 		{"/healthz", false, ""},
 		{"/piece/", false, ""},
 		{"/piece/a/b", false, ""},
