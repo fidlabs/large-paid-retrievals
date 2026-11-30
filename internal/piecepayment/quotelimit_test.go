@@ -1,6 +1,7 @@
 package piecepayment
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -50,6 +51,22 @@ func TestQuoteLimiterDisabled(t *testing.T) {
 	}
 }
 
+func TestQuoteLimiterPerIPDisabledSkipsMapCap(t *testing.T) {
+	l := newQuoteLimiter(QuoteLimitConfig{PerIP: 0, Global: 100})
+	l.maxIPs = 2
+	for i := 0; i < 10; i++ {
+		if !l.allow(fmt.Sprintf("k%d", i)) {
+			t.Fatalf("key %d rejected with per-IP disabled", i)
+		}
+	}
+	if len(l.byIP) != 0 {
+		t.Fatalf("byIP should stay empty when perIP=0, got %d keys", len(l.byIP))
+	}
+	if len(l.all) != 10 {
+		t.Fatalf("global hits=%d want 10", len(l.all))
+	}
+}
+
 func TestQuoteClientKeyDirectAndProxy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "203.0.113.8:4000"
@@ -68,6 +85,16 @@ func TestQuoteClientKeyDirectAndProxy(t *testing.T) {
 	req.Header.Set("X-Forwarded-For", "203.0.113.50, 10.0.0.1")
 	if got := quoteClientKey(req, []netip.Prefix{prefix}); got != "203.0.113.50" {
 		t.Fatalf("trusted proxy XFF: %q", got)
+	}
+}
+
+func TestQuoteClientKeyDuplicateXFFFields(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "127.0.0.1:1234"
+	// Client-supplied first field; trusted proxy appends observed client as a second field.
+	req.Header["X-Forwarded-For"] = []string{"198.51.100.1", "203.0.113.50"}
+	if got := quoteClientKey(req, nil); got != "203.0.113.50" {
+		t.Fatalf("duplicate XFF fields: got %q want 203.0.113.50", got)
 	}
 }
 

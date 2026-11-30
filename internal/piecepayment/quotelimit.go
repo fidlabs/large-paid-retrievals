@@ -83,20 +83,25 @@ func (l *quoteLimiter) allow(key string) bool {
 	if l.global > 0 && len(l.all) >= l.global {
 		return false
 	}
-	hits := l.byIP[key]
-	if l.perIP > 0 && len(hits) >= l.perIP {
-		return false
+	if l.perIP > 0 {
+		hits := l.byIP[key]
+		if len(hits) >= l.perIP {
+			return false
+		}
+		if _, exists := l.byIP[key]; !exists && len(l.byIP) >= l.maxIPs {
+			return false
+		}
+		l.byIP[key] = append(hits, now)
 	}
-	if _, exists := l.byIP[key]; !exists && len(l.byIP) >= l.maxIPs {
-		return false
-	}
-	l.byIP[key] = append(hits, now)
 	l.all = append(l.all, now)
 	return true
 }
 
 func (l *quoteLimiter) pruneLocked(cutoff time.Time) {
 	l.all = pruneQuoteTimes(l.all, cutoff)
+	if l.perIP == 0 {
+		return
+	}
 	for ip, hits := range l.byIP {
 		hits = pruneQuoteTimes(hits, cutoff)
 		if len(hits) == 0 {
@@ -155,7 +160,7 @@ func (s *RetrievalService) allowQuote(r *http.Request) bool {
 func quoteClientKey(r *http.Request, trusted []netip.Prefix) string {
 	peer := remoteAddrIP(r)
 	if peer.IsValid() && peerTrusted(peer, trusted) {
-		if fwd := rightmostUntrustedXFF(r.Header.Get("X-Forwarded-For"), trusted); fwd.IsValid() {
+		if fwd := rightmostUntrustedXFF(forwardedForChain(r.Header), trusted); fwd.IsValid() {
 			return canonicalizeIP(fwd)
 		}
 	}
@@ -163,6 +168,19 @@ func quoteClientKey(r *http.Request, trusted []netip.Prefix) string {
 		return canonicalizeIP(peer)
 	}
 	return "unknown"
+}
+
+// forwardedForChain joins every X-Forwarded-For header field. Proxies often
+// append the observed client as a second field; Header.Get only returns the first.
+func forwardedForChain(h http.Header) string {
+	if h == nil {
+		return ""
+	}
+	vals := h.Values("X-Forwarded-For")
+	if len(vals) == 0 {
+		return ""
+	}
+	return strings.Join(vals, ",")
 }
 
 func remoteAddrIP(r *http.Request) netip.Addr {
