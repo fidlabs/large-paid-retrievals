@@ -348,21 +348,25 @@ Wire format and security model: [docs/mpp-filecoinpay.md](docs/mpp-filecoinpay.m
 
 ### Quote rate limits (in process)
 
-Unauthenticated quote `GET`s (no `Authorization: Payment`) are capped **before** the upstream size `HEAD` and SQLite insert:
+Unauthenticated quote `GET`s (no `Authorization: Payment`) are capped **before** Hyperion lookup, the upstream size `HEAD`, and the SQLite insert:
 
-| Scope | Limit |
-|-------|--------|
-| Per accepted TCP peer (`RemoteAddr`; `X-Forwarded-For` is not trusted) | **300 / minute** |
-| Whole `sp-proxy` process | **3000 / minute** |
+| Scope | Default | Flag |
+|-------|---------|------|
+| Per client key / minute | **300** | `--quote-rate-per-ip` (`0` disables) |
+| Whole process / minute | **30000** | `--quote-rate-global` (`0` disables) |
 
-Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. Paid retrievals (Payment auth present), `HEAD /piece/…`, and `/health` are **not** covered by this limiter.
+**Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
+
+Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. Paid retrievals (Payment auth present), `HEAD /piece/…`, and `/health` are **not** covered.
+
+**Misconfig trap:** SNI/stream passthrough (no L7 headers) makes every client look like the proxy IP and share one per-IP budget — terminate TLS (or forward real client IP) before `sp-proxy`.
 
 ### Recommended external controls
 
 Deploy `sp-proxy` behind infrastructure that provides:
 
-- **TLS termination** — protect payment credentials in transit (MITM prevention). The binary does not terminate TLS.
-- **Broader edge rate / connection limits** — still useful for SYN/connection floods, unpaid `HEAD` probes, and tighter or distributed caps than the in-process quote limiter (for example nginx `limit_req` / `limit_conn`, Cloudflare, or an AWS WAF rule). The process limits are per OS peer and per process; they do not replace an edge control plane.
+- **TLS termination** — protect payment credentials in transit (MITM prevention). The binary does not terminate TLS. Prefer L7 proxying so client IPs reach the quote limiter (see `--trusted-proxy`).
+- **Broader edge rate / connection limits** — still useful for SYN/connection floods, unpaid `HEAD` probes, and tighter or distributed caps than the in-process quote limiter (for example nginx `limit_req` / `limit_conn`, Cloudflare, or an AWS WAF rule).
 - **Network policy** (optional) — restrict who can reach the public listen address if the SP should not be openly quotable.
 
 ---

@@ -85,6 +85,7 @@ type Config struct {
 	FilecoinPay     FilecoinPaySettler
 	Logger          *slog.Logger
 	Store           DealStore
+	QuoteLimit      QuoteLimitConfig
 }
 
 type settlementLockEntry struct {
@@ -113,15 +114,8 @@ func NewRetrievalService(cfg Config) *RetrievalService {
 		cfg:         cfg,
 		logger:      logger,
 		settleLocks: make(map[string]*settlementLockEntry),
-		quotes:      newQuoteLimiter(),
+		quotes:      newQuoteLimiter(cfg.QuoteLimit),
 	}
-}
-
-func (s *RetrievalService) allowQuote(r *http.Request) bool {
-	if s == nil || s.quotes == nil {
-		return true
-	}
-	return s.quotes.allow(clientIP(r))
 }
 
 func (s *RetrievalService) IssueQuote(r *http.Request, cid string, pieceBytes int64) (*QuoteOutcome, error) {

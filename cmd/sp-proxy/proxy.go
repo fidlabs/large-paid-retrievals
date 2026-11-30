@@ -58,6 +58,10 @@ type proxyAppSettings struct {
 	PorepHyperionURL   string
 	PorepProviderID    uint64
 	PorepMarketAddress string
+
+	QuoteRatePerIP  int
+	QuoteRateGlobal int
+	TrustedProxies  []string
 }
 
 func validateUpstream(host string, port int) (*url.URL, error) {
@@ -120,6 +124,10 @@ func buildProxyHandler(
 ) (http.Handler, error) {
 	upstreamProxy := newUpstreamProxy(upstreamURL, logger, upstreamHost, upstreamPort)
 
+	trusted, err := piecepayment.ParseTrustedProxyCIDRs(settings.TrustedProxies)
+	if err != nil {
+		return nil, fmt.Errorf("invalid --trusted-proxy: %w", err)
+	}
 	filTrace := settings.PayDebug || settings.Verbose
 	config := piecepayment.Config{
 		PriceUSDFCPerGB: settings.PriceUSDFCPerGB,
@@ -131,8 +139,18 @@ func buildProxyHandler(
 		FilecoinPay:     fc,
 		Logger:          logger,
 		Store:           store,
+		QuoteLimit: piecepayment.QuoteLimitConfig{
+			PerIP:          settings.QuoteRatePerIP,
+			Global:         settings.QuoteRateGlobal,
+			TrustedProxies: trusted,
+		},
 	}
 	svc := piecepayment.NewRetrievalService(config)
+	logger.Info("quote rate limits",
+		"per_ip_per_min", settings.QuoteRatePerIP,
+		"global_per_min", settings.QuoteRateGlobal,
+		"trusted_proxies", len(trusted),
+	)
 	accessOpts := []pieceaccess.Option{
 		pieceaccess.WithLogger(logger),
 		pieceaccess.WithClientIdentity(settings.ClientQuery, settings.ClientHeader),
@@ -354,7 +372,9 @@ func forwardedUpstreamHeaders(in http.Header) http.Header {
 }
 
 func buildPieceHandler(access *pieceaccess.Authorizer, svc *piecepayment.RetrievalService, upstream http.Handler) http.Handler {
-	return access.Middleware(svc.PiecePaymentMiddleware(MaxHeaderSize)(upstream))
+	// Quote rate limit wraps access so unpaid GETs are rejected before Hyperion.
+	inner := access.Middleware(svc.PiecePaymentMiddleware(MaxHeaderSize)(upstream))
+	return svc.QuoteRateLimitMiddleware(inner)
 }
 
 // preserveUpstreamContentLength sets resp.ContentLength from a Content-Length header

@@ -135,9 +135,9 @@ If any check fails:
 
 ### Quote rate limits and external controls
 
-`sp-proxy` rate-limits **unauthenticated quote `GET`s** (no `Authorization: Payment`) in process: **300/minute** per accepted TCP peer (`RemoteAddr` only; `X-Forwarded-For` is ignored) and **3000/minute** globally, **before** the upstream size `HEAD` and quote insert. Over limit → **429** + `Retry-After`. Paid `GET`s, `HEAD /piece/…`, and `/health` are not included.
+`sp-proxy` rate-limits **unauthenticated quote `GET`s** (no `Authorization: Payment`) in process **before** Hyperion, upstream `HEAD`, and quote insert. Defaults: **300/minute** per client key (`--quote-rate-per-ip`) and **30000/minute** process-wide (`--quote-rate-global`); `0` disables a dimension. Client key is `RemoteAddr`, or `X-Forwarded-For` when the peer is loopback or listed in `--trusted-proxy`; IPv6 is bucketed by **/64**. Over limit → **429** + `Retry-After`. Paid `GET`s, `HEAD /piece/…`, and `/health` are not included.
 
-Still deploy behind **TLS termination** and optional **edge** rate/connection limits for SYN floods, unpaid `HEAD` traffic, multi-instance deployments, and tighter policies than the process defaults. The binary does not terminate TLS.
+Still deploy behind **TLS termination** (L7, not SNI/stream-only) and optional **edge** rate/connection limits for SYN floods, unpaid `HEAD` traffic, multi-instance deployments, and tighter policies than the process defaults.
 
 ## Conformance Gaps / Awkward Bits
 
