@@ -50,7 +50,7 @@ When you move the ports and put up the proxy in front of your SP software **ther
 |------|------------|
 | **Leaving Curio/Boost on the public IP** | If your retrieval layer stays bound to `PUBLIC_IP` / `0.0.0.0` after installing the proxy, anyone can still download pieces **without paying** simply by guessing the new port number. When installing the proxy, the SP software retrieval layer must move to **`127.0.0.1` only**. |
 | **Protect your `sp.key`** | Anyone with access to it can spend FIL gas and receive/control payee proceeds. If storing it as a file, make it mode `600` and never reveal it outside of the SP software/proxy context. |
-| **No rate limit** | Anonymous quote path is relatively expensive. Add edge rate limiting when you can. |
+| **Quote flood / edge DoS** | `sp-proxy` already caps **unpaid quote `GET`s** at **300/min per TCP peer** and **3000/min process-wide** (before upstream `HEAD` + DB insert; returns **429**). That does **not** cover `HEAD`, paid `GET`, connection floods, or TLS. Put the public port behind TLS and optional tighter edge rate/connection limits when you can. |
 | **Protect your miner actor key** | `sp.key` is a **separate** Filecoin Pay settler account. Do not put your miner/owner BLS key in `sp.key`. |
 | **Hyperion unreachable** | `GET` fails closed (**403**). Do not put Curio back on the public IP to keep serving; fix outbound access to Hyperion. |
 

@@ -346,15 +346,24 @@ A background worker withdraws available USDFC from the settler’s Filecoin Pay 
 
 Wire format and security model: [docs/mpp-filecoinpay.md](docs/mpp-filecoinpay.md).
 
+### Quote rate limits (in process)
+
+Unauthenticated quote `GET`s (no `Authorization: Payment`) are capped **before** the upstream size `HEAD` and SQLite insert:
+
+| Scope | Limit |
+|-------|--------|
+| Per accepted TCP peer (`RemoteAddr`; `X-Forwarded-For` is not trusted) | **300 / minute** |
+| Whole `sp-proxy` process | **3000 / minute** |
+
+Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. Paid retrievals (Payment auth present), `HEAD /piece/…`, and `/health` are **not** covered by this limiter.
+
 ### Recommended external controls
 
 Deploy `sp-proxy` behind infrastructure that provides:
 
-- **TLS termination** — protect payment credentials in transit (MITM prevention).
-- **Rate limiting** — the unauthenticated quote path (upstream `HEAD` probe + SQLite quote insert per anonymous `GET`) is relatively expensive; limit per client IP or API key at your reverse proxy, CDN, or API gateway (for example nginx `limit_req`, Cloudflare, or an AWS WAF rule).
+- **TLS termination** — protect payment credentials in transit (MITM prevention). The binary does not terminate TLS.
+- **Broader edge rate / connection limits** — still useful for SYN/connection floods, unpaid `HEAD` probes, and tighter or distributed caps than the in-process quote limiter (for example nginx `limit_req` / `limit_conn`, Cloudflare, or an AWS WAF rule). The process limits are per OS peer and per process; they do not replace an edge control plane.
 - **Network policy** (optional) — restrict who can reach the public listen address if the SP should not be openly quotable.
-
-The service intentionally does not implement TLS or rate limiting itself; those belong at the internet edge.
 
 ---
 
