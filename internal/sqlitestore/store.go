@@ -3,6 +3,7 @@ package sqlitestore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,14 @@ import (
 
 	_ "modernc.org/sqlite"
 )
+
+// CurrentSchemaVersion is the schema revision this binary applies and accepts.
+// Bump when adding a migrateToN step.
+const CurrentSchemaVersion = 1
+
+// ErrSchemaTooNew is returned when opening a DB whose user_version is higher
+// than CurrentSchemaVersion (file written by a newer binary).
+var ErrSchemaTooNew = errors.New("database schema is newer than this binary")
 
 var _ dealstore.DealStore = (*Store)(nil)
 
@@ -35,7 +44,56 @@ func OpenStore(path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+// SchemaVersion returns the applied PRAGMA user_version.
+func (s *Store) SchemaVersion() (int, error) {
+	return s.userVersion()
+}
+
+func (s *Store) userVersion() (int, error) {
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, nil
+}
+
+func (s *Store) setUserVersion(v int) error {
+	// PRAGMA user_version does not accept bound parameters.
+	_, err := s.db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v))
+	return err
+}
+
 func (s *Store) migrate() error {
+	v, err := s.userVersion()
+	if err != nil {
+		return fmt.Errorf("migrate: read user_version: %w", err)
+	}
+	if v > CurrentSchemaVersion {
+		return fmt.Errorf("%w: got %d, support %d", ErrSchemaTooNew, v, CurrentSchemaVersion)
+	}
+
+	// Idempotent bootstrap: create tables/indexes for empty files; no-op when present.
+	if err := s.ensureBaseSchema(); err != nil {
+		return err
+	}
+
+	// Ordered steps: migrations[i] advances the DB from version i to i+1.
+	// Append a new func and bump CurrentSchemaVersion for the next revision.
+	migrations := []func(*Store) error{
+		(*Store).migrateTo1,
+	}
+	for target := v + 1; target <= CurrentSchemaVersion; target++ {
+		if err := migrations[target-1](s); err != nil {
+			return fmt.Errorf("migrate to v%d: %w", target, err)
+		}
+		if err := s.setUserVersion(target); err != nil {
+			return fmt.Errorf("migrate: set user_version=%d: %w", target, err)
+		}
+	}
+	return nil
+}
+
+func (s *Store) ensureBaseSchema() error {
 	queries := []string{
 		`CREATE TABLE IF NOT EXISTS deals (
 			deal_uuid TEXT PRIMARY KEY,
@@ -93,19 +151,28 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate: %w", err)
 		}
 	}
-	// additive column for DBs created before payee_0x existed
-	if _, err := s.db.Exec(`ALTER TABLE deals ADD COLUMN payee_0x TEXT NOT NULL DEFAULT ''`); err != nil {
-		low := strings.ToLower(err.Error())
-		if !strings.Contains(low, "duplicate column") && !strings.Contains(low, "already exists") {
-			return fmt.Errorf("migrate: %w", err)
-		}
+	return nil
+}
+
+// migrateTo1 absorbs legacy additive columns into the versioned scheme.
+// New files already have these columns from ensureBaseSchema; ALTER is then a no-op via duplicate-column.
+func (s *Store) migrateTo1() error {
+	if err := addColumnIfMissing(s.db, `ALTER TABLE deals ADD COLUMN payee_0x TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
 	}
-	// additive column for DBs created before last_paid_tx_hash existed
-	if _, err := s.db.Exec(`ALTER TABLE deals ADD COLUMN last_paid_tx_hash TEXT NOT NULL DEFAULT ''`); err != nil {
+	if err := addColumnIfMissing(s.db, `ALTER TABLE deals ADD COLUMN last_paid_tx_hash TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	return nil
+}
+
+func addColumnIfMissing(db *sql.DB, alterSQL string) error {
+	if _, err := db.Exec(alterSQL); err != nil {
 		low := strings.ToLower(err.Error())
-		if !strings.Contains(low, "duplicate column") && !strings.Contains(low, "already exists") {
-			return fmt.Errorf("migrate: %w", err)
+		if strings.Contains(low, "duplicate column") || strings.Contains(low, "already exists") {
+			return nil
 		}
+		return err
 	}
 	return nil
 }
