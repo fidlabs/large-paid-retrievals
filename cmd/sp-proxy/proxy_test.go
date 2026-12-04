@@ -229,6 +229,25 @@ func TestReverseProxyPreservesChunkedUpstream(t *testing.T) {
 	}
 }
 
+func TestNewProxyServerTimeouts(t *testing.T) {
+	srv := newProxyServer(":8787", http.NewServeMux())
+	if srv.ReadHeaderTimeout != 5*time.Second {
+		t.Fatalf("ReadHeaderTimeout %s", srv.ReadHeaderTimeout)
+	}
+	if srv.ReadTimeout != 15*time.Second {
+		t.Fatalf("ReadTimeout %s", srv.ReadTimeout)
+	}
+	if srv.IdleTimeout != 60*time.Second {
+		t.Fatalf("IdleTimeout %s", srv.IdleTimeout)
+	}
+	if srv.WriteTimeout != 0 {
+		t.Fatal("WriteTimeout would cut off large piece downloads")
+	}
+	if srv.Addr != ":8787" {
+		t.Fatalf("addr %q", srv.Addr)
+	}
+}
+
 func TestValidateUpstream(t *testing.T) {
 	if _, err := validateUpstream("", 8788); err == nil {
 		t.Fatal("expected empty host error")
@@ -315,7 +334,7 @@ func TestBuildProxyHandlerAccessBeforePayment(t *testing.T) {
 	})
 
 	t.Run("HEAD passthrough", func(t *testing.T) {
-		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafytestpiece", nil)
+		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -435,7 +454,7 @@ func TestBuildProxyHandlerRoutes(t *testing.T) {
 	})
 
 	t.Run("piece HEAD proxied to upstream", func(t *testing.T) {
-		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafytestpiece", nil)
+		req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -476,6 +495,82 @@ func TestBuildProxyHandlerRoutes(t *testing.T) {
 			t.Fatalf("HEAD body len=%d", len(n))
 		}
 	})
+}
+
+func TestProxiedPieceDropsClientParameters(t *testing.T) {
+	const testCID = "bafkreidde4sfyosf2pm6u4vxb65wogjg464a6y6tcg75opo6q5wv34bley"
+	var gotPath, gotQuery, gotAuth, gotXFF, gotCookie, gotClient, gotRange, gotAE string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotQuery = r.URL.RawQuery
+		gotAuth = r.Header.Get("Authorization")
+		gotXFF = r.Header.Get("X-Forwarded-For")
+		gotCookie = r.Header.Get("Cookie")
+		gotClient = r.Header.Get("X-Client-Address")
+		gotRange = r.Header.Get("Range")
+		gotAE = r.Header.Get("Accept-Encoding")
+		w.Header().Set("Content-Length", "13")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer upstream.Close()
+
+	upURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, port := upstreamHostPort(t, upstream.URL)
+	settings := proxyAppSettings{
+		PriceUSDFCPerGB: "0.01",
+		ClientQuery:     "client",
+		ClientHeader:    "X-Client-Address",
+		MaxSkewSec:      30,
+	}
+	h, err := buildProxyHandler(upURL, host, port, openTestStore(t), defaultStubFilpay(), testQuotePayee0x, settings, testLogger(), publicDealLookup{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	req, err := http.NewRequest(http.MethodHead, ts.URL+"/piece/"+testCID+"?client=0x5555555555555555555555555555555555555555&admin=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Payment secret")
+	req.Header.Set("X-Forwarded-For", "1.2.3.4")
+	req.Header.Set("Cookie", "session=abc")
+	req.Header.Set("X-Client-Address", "0x5555555555555555555555555555555555555555")
+	req.Header.Set("Range", "bytes=0-1")
+	req.Header.Set("Accept-Encoding", "gzip")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	if gotPath != "/piece/"+testCID {
+		t.Fatalf("path %q", gotPath)
+	}
+	if gotQuery != "" {
+		t.Fatalf("query %q", gotQuery)
+	}
+	if gotAuth != "" || gotCookie != "" || gotClient != "" {
+		t.Fatalf("forwarded auth=%q cookie=%q client=%q", gotAuth, gotCookie, gotClient)
+	}
+	if strings.Contains(gotXFF, "1.2.3.4") {
+		t.Fatalf("spoofed X-Forwarded-For forwarded: %q", gotXFF)
+	}
+	if gotRange != "bytes=0-1" {
+		t.Fatalf("range %q", gotRange)
+	}
+	if gotAE != "identity" {
+		t.Fatalf("accept-encoding %q", gotAE)
+	}
+	if cc := res.Header.Get("Cache-Control"); cc != "private, no-store" {
+		t.Fatalf("cache-control %q", cc)
+	}
 }
 
 func TestRunProxyAppValidation(t *testing.T) {

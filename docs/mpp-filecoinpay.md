@@ -133,9 +133,11 @@ If any check fails:
 - On first settlement, piece bytes are served only after nonce consume, then a pool allocation attempt; if the pool balance is insufficient, verified rail receipt and pool credit, then a second allocation attempt — to avoid concurrent drain or similar. Paid-access retries require an active allocation and skip nonce consumption and pool drawdown.
 - Successful paid responses return a `Payment-Receipt` (base64url-no-pad JSON).
 
-### Recommended external controls
+### Quote rate limits and external controls
 
-Deploy the gateway behind TLS termination and per-IP (or per-API-key) rate limiting at the reverse proxy or CDN. The unauthenticated quote path triggers an upstream `HEAD` probe and a database insert per request; that workload belongs at the network edge, not in application code.
+`sp-proxy` rate-limits **unauthenticated quote `GET`s** (no `Authorization: Payment`) in process **before** Hyperion, upstream `HEAD`, and quote insert. Defaults: **300/minute** per client key (`--quote-rate-per-ip`) and **30000/minute** process-wide (`--quote-rate-global`); `0` disables a dimension. Client key is `RemoteAddr`, or `X-Forwarded-For` when the peer is loopback or listed in `--trusted-proxy`; IPv6 is bucketed by **/64**. Over limit → **429** + `Retry-After`. Paid `GET`s, `HEAD /piece/…`, and `/health` are not included.
+
+Still deploy behind **TLS termination** (L7, not SNI/stream-only) and optional **edge** rate/connection limits for SYN floods, unpaid `HEAD` traffic, multi-instance deployments, and tighter policies than the process defaults.
 
 ## Conformance Gaps / Awkward Bits
 

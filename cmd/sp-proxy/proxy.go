@@ -16,10 +16,21 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/fidlabs/paid-retrievals/internal/dealstore"
 	"github.com/fidlabs/paid-retrievals/internal/filpay"
+	"github.com/fidlabs/paid-retrievals/internal/mpp"
 	"github.com/fidlabs/paid-retrievals/internal/pieceaccess"
 	piecepayment "github.com/fidlabs/paid-retrievals/internal/piecepayment"
 	"github.com/fidlabs/paid-retrievals/internal/sqlitestore"
 )
+
+// upstreamPassthroughHeaders are the only client headers forwarded to Curio/Boost.
+// Authorization, cookies, and client-identity headers stay on the proxy: the
+// upstream piece server is not the access or payment boundary.
+var upstreamPassthroughHeaders = []string{
+	"Range",
+	"If-Range",
+	"Accept",
+	"User-Agent",
+}
 
 type proxyAppSettings struct {
 	Listen              string
@@ -47,6 +58,10 @@ type proxyAppSettings struct {
 	PorepHyperionURL   string
 	PorepProviderID    uint64
 	PorepMarketAddress string
+
+	QuoteRatePerIP  int
+	QuoteRateGlobal int
+	TrustedProxies  []string
 }
 
 func validateUpstream(host string, port int) (*url.URL, error) {
@@ -107,13 +122,12 @@ func buildProxyHandler(
 	logger *slog.Logger,
 	dealLookup pieceaccess.DealLookup,
 ) (http.Handler, error) {
-	upstreamProxy := httputil.NewSingleHostReverseProxy(upstreamURL)
-	upstreamProxy.ModifyResponse = preserveUpstreamContentLength
-	upstreamProxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		logger.Error("upstream proxy request failed", "host", upstreamHost, "port", upstreamPort, "path", r.URL.Path, "error", err)
-		http.Error(w, "bad gateway", http.StatusBadGateway)
-	}
+	upstreamProxy := newUpstreamProxy(upstreamURL, logger, upstreamHost, upstreamPort)
 
+	trusted, err := piecepayment.ParseTrustedProxyCIDRs(settings.TrustedProxies)
+	if err != nil {
+		return nil, fmt.Errorf("invalid --trusted-proxy: %w", err)
+	}
 	filTrace := settings.PayDebug || settings.Verbose
 	config := piecepayment.Config{
 		PriceUSDFCPerGB: settings.PriceUSDFCPerGB,
@@ -125,8 +139,18 @@ func buildProxyHandler(
 		FilecoinPay:     fc,
 		Logger:          logger,
 		Store:           store,
+		QuoteLimit: piecepayment.QuoteLimitConfig{
+			PerIP:          settings.QuoteRatePerIP,
+			Global:         settings.QuoteRateGlobal,
+			TrustedProxies: trusted,
+		},
 	}
 	svc := piecepayment.NewRetrievalService(config)
+	logger.Info("quote rate limits",
+		"per_ip_per_min", settings.QuoteRatePerIP,
+		"global_per_min", settings.QuoteRateGlobal,
+		"trusted_proxies", len(trusted),
+	)
 	accessOpts := []pieceaccess.Option{
 		pieceaccess.WithLogger(logger),
 		pieceaccess.WithClientIdentity(settings.ClientQuery, settings.ClientHeader),
@@ -195,6 +219,28 @@ func newPorepDealLookup(_ context.Context, settings proxyAppSettings, logger *sl
 	return lookup, func() {}, nil
 }
 
+const (
+	proxyReadHeaderTimeout = 5 * time.Second
+	proxyReadTimeout       = 15 * time.Second
+	proxyIdleTimeout       = 60 * time.Second
+)
+
+// serveProxy is the public listener. WriteTimeout is left unset so a large
+// piece download is not cut off; slow request headers and idle keep-alives are.
+func serveProxy(addr string, handler http.Handler) error {
+	return newProxyServer(addr, handler).ListenAndServe()
+}
+
+func newProxyServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: proxyReadHeaderTimeout,
+		ReadTimeout:       proxyReadTimeout,
+		IdleTimeout:       proxyIdleTimeout,
+	}
+}
+
 func runProxyApp(settings proxyAppSettings) error {
 	upstreamURL, err := validateUpstream(settings.UpstreamHost, settings.UpstreamPort)
 	if err != nil {
@@ -258,8 +304,77 @@ func runProxyApp(settings proxyAppSettings) error {
 	return proxyListenAndServe(settings.Listen, handler)
 }
 
+// newUpstreamProxy dials the configured upstream only. The outbound request is
+// always GET/HEAD /piece/<cid> with an empty query. Client query parameters and
+// credentials are not forwarded.
+func newUpstreamProxy(upstreamURL *url.URL, logger *slog.Logger, upstreamHost string, upstreamPort int) *httputil.ReverseProxy {
+	return &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			rewriteUpstreamPieceRequest(pr, upstreamURL)
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			// Piece bytes are authorized per request. Do not let a shared cache
+			// reuse a paid or HEAD response.
+			resp.Header.Set("Cache-Control", "private, no-store")
+			return preserveUpstreamContentLength(resp)
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			logger.Error("upstream proxy request failed", "host", upstreamHost, "port", upstreamPort, "path", r.URL.Path, "error", err)
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+		},
+	}
+}
+
+func rewriteUpstreamPieceRequest(pr *httputil.ProxyRequest, upstreamURL *url.URL) {
+	pr.SetURL(upstreamURL)
+	// Match NewSingleHostReverseProxy: dial upstreamURL, keep the public Host.
+	pr.Out.Host = pr.In.Host
+	pr.Out.URL.RawQuery = ""
+	pr.Out.URL.ForceQuery = false
+	cid, ok := upstreamPieceCID(pr.In.URL.Path)
+	if !ok {
+		pr.Out.URL.Path = "/piece/"
+	} else {
+		pr.Out.URL.Path = "/piece/" + cid
+	}
+	pr.Out.URL.RawPath = ""
+	pr.Out.Body = http.NoBody
+	pr.Out.ContentLength = 0
+	pr.Out.GetBody = nil
+	pr.Out.Header = forwardedUpstreamHeaders(pr.Out.Header)
+	// SetXForwarded records this proxy's client, not a client-supplied X-Forwarded-For.
+	pr.SetXForwarded()
+}
+
+func upstreamPieceCID(path string) (string, bool) {
+	const prefix = "/piece/"
+	if !strings.HasPrefix(path, prefix) {
+		return "", false
+	}
+	cid := strings.TrimPrefix(path, prefix)
+	if !mpp.ValidPieceCID(cid) {
+		return "", false
+	}
+	return cid, true
+}
+
+func forwardedUpstreamHeaders(in http.Header) http.Header {
+	out := make(http.Header, len(upstreamPassthroughHeaders)+1)
+	for _, name := range upstreamPassthroughHeaders {
+		if vs := in.Values(name); len(vs) > 0 {
+			copied := make([]string, len(vs))
+			copy(copied, vs)
+			out[http.CanonicalHeaderKey(name)] = copied
+		}
+	}
+	out.Set("Accept-Encoding", "identity")
+	return out
+}
+
 func buildPieceHandler(access *pieceaccess.Authorizer, svc *piecepayment.RetrievalService, upstream http.Handler) http.Handler {
-	return access.Middleware(svc.PiecePaymentMiddleware(MaxHeaderSize)(upstream))
+	// Quote rate limit wraps access so unpaid GETs are rejected before Hyperion.
+	inner := access.Middleware(svc.PiecePaymentMiddleware(MaxHeaderSize)(upstream))
+	return svc.QuoteRateLimitMiddleware(inner)
 }
 
 // preserveUpstreamContentLength sets resp.ContentLength from a Content-Length header

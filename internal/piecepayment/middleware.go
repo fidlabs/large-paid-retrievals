@@ -60,6 +60,7 @@ func (svc *RetrievalService) PiecePaymentMiddleware(MaxHeaderSize int) func(http
 			}
 			if rawHdr == "" {
 				// Probe upstream with HEAD for existence and piece size before quoting.
+				// Unpaid quote rate limiting runs in QuoteRateLimitMiddleware (outside access).
 				exists, status, pieceBytes := upstreamProbe(next, r)
 				if !exists {
 					logger.Debug("upstream HEAD probe cannot quote", "path", r.URL.Path, "upstream_status", status)
@@ -157,7 +158,7 @@ func parsePiecePath(path string) (string, bool) {
 		return "", false
 	}
 	cid := strings.TrimPrefix(path, "/piece/")
-	if cid == "" || strings.Contains(cid, "/") || !cidPattern.MatchString(cid) {
+	if !mpp.ValidPieceCID(cid) {
 		return "", false
 	}
 	return cid, true

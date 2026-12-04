@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	testPieceCID = "baga6ea4seaqabc"
+	testPieceCID = "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli"
 	testContract = "0x1234567890abcdef1234567890abcdef12345678"
 )
 

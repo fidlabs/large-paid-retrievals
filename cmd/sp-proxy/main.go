@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/fidlabs/paid-retrievals/internal/pieceaccess"
+	"github.com/fidlabs/paid-retrievals/internal/piecepayment"
 	"github.com/spf13/cobra"
 )
 
@@ -44,6 +45,9 @@ func root() *cobra.Command {
 	c.Flags().StringVar(&settings.ClientHeader, "client-header", "X-Client-Address", "Header key used to identify client on challenge requests")
 	c.Flags().IntVar(&settings.MaxSkewSec, "max-clock-skew-sec", 30, "Allowed clock skew in seconds for header expiry")
 	c.Flags().BoolVar(&settings.Verbose, "verbose", false, "Enable debug-level structured logs")
+	c.Flags().IntVar(&settings.QuoteRatePerIP, "quote-rate-per-ip", piecepayment.DefaultQuoteRatePerIP, "Max unpaid quote GETs per client key per minute (0 disables); keyed by RemoteAddr, or X-Forwarded-For behind loopback/--trusted-proxy; IPv6 bucketed by /64")
+	c.Flags().IntVar(&settings.QuoteRateGlobal, "quote-rate-global", piecepayment.DefaultQuoteRateGlobal, "Max unpaid quote GETs for the whole process per minute (0 disables)")
+	c.Flags().StringArrayVar(&settings.TrustedProxies, "trusted-proxy", nil, "CIDR or IP of a reverse proxy that may set X-Forwarded-For (repeatable); loopback peers are always trusted for one hop")
 
 	c.Flags().StringVar(&settings.PayRPCURL, "pay-rpc-url", getenv("SP_PROXY_PAY_RPC_URL", "https://api.node.glif.io/rpc/v1"), "Filecoin RPC (FVM) for payments contract")
 	c.Flags().StringVar(&settings.PayPrivateKey, "pay-private-key", "", "Hex private key for Filecoin Pay settler wallet (RPC reads and on-chain withdraw); prefer env or file")
