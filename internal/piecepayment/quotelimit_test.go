@@ -98,6 +98,27 @@ func TestQuoteClientKeyDuplicateXFFFields(t *testing.T) {
 	}
 }
 
+func TestQuoteClientKeyUnparseableXFFFallsBackToPeer(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "127.0.0.1:1234"
+	// Client-forged left hop; LB appends ip:port (parseable) — use the LB hop.
+	req.Header.Set("X-Forwarded-For", "198.51.100.1, 203.0.113.50:5678")
+	if got := quoteClientKey(req, nil); got != "203.0.113.50" {
+		t.Fatalf("ip:port hop: got %q want 203.0.113.50", got)
+	}
+
+	// Truly unparseable rightmost hop must not walk left into the forged value.
+	req.Header.Set("X-Forwarded-For", "198.51.100.9, not-an-ip")
+	if got := quoteClientKey(req, nil); got != "127.0.0.1" {
+		t.Fatalf("unparseable hop: got %q want peer 127.0.0.1", got)
+	}
+
+	req.Header.Set("X-Forwarded-For", "198.51.100.9, [2001:db8::1]")
+	if got := quoteClientKey(req, nil); got != "2001:db8::" {
+		t.Fatalf("bracketed IPv6: got %q want 2001:db8::", got)
+	}
+}
+
 func TestQuoteClientKeyIPv6Slash64(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "[2001:db8:1:2:aaaa:bbbb:cccc:dddd]:443"
@@ -164,6 +185,43 @@ func TestUnpaidGetRateLimitBeforeNext(t *testing.T) {
 	other := do("203.0.113.10:4000", "")
 	if other.Code != http.StatusPaymentRequired {
 		t.Fatalf("other IP status %d", other.Code)
+	}
+}
+
+func TestPaymentAuthGetStillRateLimited(t *testing.T) {
+	store := &mockDealStore{}
+	svc := NewRetrievalService(Config{
+		PriceUSDFCPerGB: "0.01",
+		ClientQuery:     "client",
+		Store:           store,
+		Logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
+		QuoteLimit:      QuoteLimitConfig{PerIP: 1, Global: 100},
+	})
+
+	var accessHits int
+	access := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accessHits++
+		http.Error(w, "denied", http.StatusForbidden)
+	})
+	h := svc.QuoteRateLimitMiddleware(access)
+
+	do := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/piece/"+testPieceCID, nil)
+		req.RemoteAddr = "203.0.113.8:4000"
+		req.Header.Set("Authorization", "Payment junk")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if first := do(); first.Code != http.StatusForbidden {
+		t.Fatalf("first status %d", first.Code)
+	}
+	if second := do(); second.Code != http.StatusTooManyRequests {
+		t.Fatalf("second status %d", second.Code)
+	}
+	if accessHits != 1 {
+		t.Fatalf("access hits=%d want 1 (Payment junk must not bypass limiter)", accessHits)
 	}
 }
 

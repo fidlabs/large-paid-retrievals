@@ -372,7 +372,7 @@ func forwardedUpstreamHeaders(in http.Header) http.Header {
 }
 
 func buildPieceHandler(access *pieceaccess.Authorizer, svc *piecepayment.RetrievalService, upstream http.Handler) http.Handler {
-	// Quote rate limit wraps access so unpaid GETs are rejected before Hyperion.
+	// Quote rate limit wraps access so every GET /piece/ is rejected before Hyperion.
 	inner := access.Middleware(svc.PiecePaymentMiddleware(MaxHeaderSize)(upstream))
 	return svc.QuoteRateLimitMiddleware(inner)
 }

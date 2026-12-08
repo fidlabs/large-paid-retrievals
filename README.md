@@ -348,16 +348,16 @@ Wire format and security model: [docs/mpp-filecoinpay.md](docs/mpp-filecoinpay.m
 
 ### Quote rate limits (in process)
 
-Unauthenticated quote `GET`s (no `Authorization: Payment`) are capped **before** Hyperion lookup, the upstream size `HEAD`, and the SQLite insert:
+Every `GET /piece/…` (including `Authorization: Payment`, so junk Payment cannot bypass) is capped **before** Hyperion lookup, payment settle, the upstream size `HEAD`, and the SQLite insert:
 
 | Scope | Default | Flag |
 |-------|---------|------|
 | Per client key / minute | **300** | `--quote-rate-per-ip` (`0` disables) |
 | Whole process / minute | **30000** | `--quote-rate-global` (`0` disables) |
 
-**Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
+**Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. Hops may be bare IPs or `ip:port` / `[ipv6]:port`; an unparseable hop stops the walk (fallback to peer) so client-forged left-hand values are ignored. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
 
-Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. Paid retrievals (Payment auth present), `HEAD /piece/…`, and `/health` are **not** covered.
+Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. `HEAD /piece/…` and `/health` are **not** covered.
 
 **Misconfig trap:** SNI/stream passthrough (no L7 headers) makes every client look like the proxy IP and share one per-IP budget — terminate TLS (or forward real client IP) before `sp-proxy`.
 

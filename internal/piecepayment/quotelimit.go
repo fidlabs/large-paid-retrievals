@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	// DefaultQuoteRatePerIP is unpaid quotes per client key per minute (0 disables).
+	// DefaultQuoteRatePerIP is GET /piece/ requests per client key per minute (0 disables).
 	DefaultQuoteRatePerIP = 300
-	// DefaultQuoteRateGlobal is unpaid quotes per process per minute (0 disables).
+	// DefaultQuoteRateGlobal is GET /piece/ requests per process per minute (0 disables).
 	// Kept high so a handful of peers cannot lock out the SP.
 	DefaultQuoteRateGlobal = 30000
 	// quoteLimiterMaxIPs bounds the per-key map. New keys are rejected once it is full.
@@ -21,7 +21,7 @@ const (
 	quoteLimitWindow   = time.Minute
 )
 
-// QuoteLimitConfig configures unpaid quote rate limits.
+// QuoteLimitConfig configures GET /piece/ rate limits (before Hyperion/payment).
 // PerIP/Global of 0 disable that dimension. Negative values are treated as 0.
 type QuoteLimitConfig struct {
 	PerIP          int
@@ -29,7 +29,7 @@ type QuoteLimitConfig struct {
 	TrustedProxies []netip.Prefix // plus loopback: peer may supply X-Forwarded-For
 }
 
-// quoteLimiter is a fixed-window counter for unpaid piece quotes.
+// quoteLimiter is a fixed-window counter for piece GET starts.
 type quoteLimiter struct {
 	mu       sync.Mutex
 	window   time.Duration
@@ -124,8 +124,10 @@ func pruneQuoteTimes(ts []time.Time, cutoff time.Time) []time.Time {
 	return ts[:i]
 }
 
-// QuoteRateLimitMiddleware rejects unpaid quote GETs over the configured limits
-// before next (so access/Hyperion and payment quoting never run).
+// QuoteRateLimitMiddleware rejects GET /piece/ requests over the configured limits
+// before next (so access/Hyperion and payment never run). Payment-bearing GETs are
+// included so Authorization: Payment junk cannot bypass the Hyperion flood guard.
+// HEAD /piece/ and non-piece paths are not limited here.
 func (s *RetrievalService) QuoteRateLimitMiddleware(next http.Handler) http.Handler {
 	if s == nil {
 		panic("piecepayment: RetrievalService is required")
@@ -134,11 +136,11 @@ func (s *RetrievalService) QuoteRateLimitMiddleware(next http.Handler) http.Hand
 		panic("piecepayment: next handler is required")
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/piece/") && paymentAuthorizationHeader(r) == "" {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/piece/") {
 			if !s.allowQuote(r) {
 				w.Header().Set("Retry-After", strconv.Itoa(int(quoteLimitWindow.Seconds())))
 				w.Header().Set("Cache-Control", "no-store")
-				writeProblem(w, http.StatusTooManyRequests, "rate-limited", "Too many quote requests; retry shortly")
+				writeProblem(w, http.StatusTooManyRequests, "rate-limited", "Too many piece requests; retry shortly")
 				return
 			}
 		}
@@ -213,17 +215,42 @@ func peerTrusted(addr netip.Addr, trusted []netip.Prefix) bool {
 func rightmostUntrustedXFF(raw string, trusted []netip.Prefix) netip.Addr {
 	parts := strings.Split(raw, ",")
 	for i := len(parts) - 1; i >= 0; i-- {
-		addr, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
-		if err != nil {
-			continue
+		addr, ok := parseXFFHop(parts[i])
+		if !ok {
+			// Stop: do not walk left into client-controlled hops past garbage.
+			return netip.Addr{}
 		}
-		addr = addr.Unmap()
 		if peerTrusted(addr, trusted) {
 			continue
 		}
 		return addr
 	}
 	return netip.Addr{}
+}
+
+// parseXFFHop parses an X-Forwarded-For hop as a bare IP, ip:port, or [ipv6]/port.
+// Unparseable values return ok=false so the caller can fall back to the peer.
+func parseXFFHop(s string) (netip.Addr, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return netip.Addr{}, false
+	}
+	if addr, err := netip.ParseAddr(s); err == nil {
+		return addr.Unmap(), true
+	}
+	if host, _, err := net.SplitHostPort(s); err == nil {
+		if addr, err := netip.ParseAddr(host); err == nil {
+			return addr.Unmap(), true
+		}
+		return netip.Addr{}, false
+	}
+	// Bare bracketed IPv6 without a port: [2001:db8::1]
+	if len(s) >= 2 && s[0] == '[' && s[len(s)-1] == ']' {
+		if addr, err := netip.ParseAddr(s[1 : len(s)-1]); err == nil {
+			return addr.Unmap(), true
+		}
+	}
+	return netip.Addr{}, false
 }
 
 func canonicalizeIP(addr netip.Addr) string {
