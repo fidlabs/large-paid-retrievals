@@ -1,6 +1,6 @@
 module github.com/fidlabs/paid-retrievals
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/data-preservation-programs/go-synapse v0.0.0-20260503115913-40ae25e74ba1
@@ -10,7 +10,7 @@ require (
 	github.com/multiformats/go-multiaddr v0.13.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/sync v0.20.0
-	golang.org/x/term v0.43.0
+	golang.org/x/term v0.48.0
 	modernc.org/sqlite v1.50.0
 )
 
@@ -57,10 +57,10 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
-	golang.org/x/crypto v0.52.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f // indirect
-	golang.org/x/net v0.55.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	lukechampine.com/blake3 v1.3.0 // indirect
 	modernc.org/libc v1.72.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
