@@ -11,11 +11,11 @@ import (
 )
 
 const (
-	// DefaultQuoteRatePerIP is GET /piece/ requests per client key per minute (0 disables).
-	DefaultQuoteRatePerIP = 300
-	// DefaultQuoteRateGlobal is GET /piece/ requests per process per minute (0 disables).
+	// DefaultPieceGetRatePerIP is GET /piece/ requests per client key per minute (0 disables).
+	DefaultPieceGetRatePerIP = 300
+	// DefaultPieceGetRateGlobal is GET /piece/ requests per process per minute (0 disables).
 	// Kept high so a handful of peers cannot lock out the SP.
-	DefaultQuoteRateGlobal = 30000
+	DefaultPieceGetRateGlobal = 30000
 	// quoteLimiterMaxIPs bounds the per-key map. New keys are rejected once it is full.
 	quoteLimiterMaxIPs = 8192
 	quoteLimitWindow   = time.Minute

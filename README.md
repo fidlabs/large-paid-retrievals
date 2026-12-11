@@ -352,8 +352,8 @@ Every `GET /piece/…` (including `Authorization: Payment`, so junk Payment cann
 
 | Scope | Default | Flag |
 |-------|---------|------|
-| Per client key / minute | **300** | `--quote-rate-per-ip` (`0` disables) |
-| Whole process / minute | **30000** | `--quote-rate-global` (`0` disables) |
+| Per client key / minute | **300** | `--piece-get-rate-per-ip` (`0` disables) |
+| Whole process / minute | **30000** | `--piece-get-rate-global` (`0` disables) |
 
 **Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. Hops may be bare IPs or `ip:port` / `[ipv6]:port`; an unparseable hop stops the walk (fallback to peer) so client-forged left-hand values are ignored. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
 

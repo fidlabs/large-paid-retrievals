@@ -59,9 +59,9 @@ type proxyAppSettings struct {
 	PorepProviderID    uint64
 	PorepMarketAddress string
 
-	QuoteRatePerIP  int
-	QuoteRateGlobal int
-	TrustedProxies  []string
+	PieceGetRatePerIP  int
+	PieceGetRateGlobal int
+	TrustedProxies     []string
 }
 
 func validateUpstream(host string, port int) (*url.URL, error) {
@@ -140,15 +140,15 @@ func buildProxyHandler(
 		Logger:          logger,
 		Store:           store,
 		QuoteLimit: piecepayment.QuoteLimitConfig{
-			PerIP:          settings.QuoteRatePerIP,
-			Global:         settings.QuoteRateGlobal,
+			PerIP:          settings.PieceGetRatePerIP,
+			Global:         settings.PieceGetRateGlobal,
 			TrustedProxies: trusted,
 		},
 	}
 	svc := piecepayment.NewRetrievalService(config)
-	logger.Info("quote rate limits",
-		"per_ip_per_min", settings.QuoteRatePerIP,
-		"global_per_min", settings.QuoteRateGlobal,
+	logger.Info("piece GET rate limits",
+		"per_ip_per_min", settings.PieceGetRatePerIP,
+		"global_per_min", settings.PieceGetRateGlobal,
 		"trusted_proxies", len(trusted),
 	)
 	accessOpts := []pieceaccess.Option{
