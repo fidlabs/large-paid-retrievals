@@ -47,7 +47,7 @@ When the window expires, paid retries stop: request a **new** `402` quote (new `
 
 ### What you need
 
-1. **Go 1.26.11+** or a pre-built `retrieval-client` binary.
+1. **Go 1.26.12+** or a pre-built `retrieval-client` binary.
 2. A **client private key** (`client.key`) — secp256k1 hex; see [Generate keys](#generate-keys).
 3. **FIL** on your network (mainnet by default) for Filecoin Pay transaction gas.
 4. **USDFC** in the client wallet for paid retrievals (amount depends on piece sizes and SP rates).
@@ -346,15 +346,28 @@ A background worker withdraws available USDFC from the settler’s Filecoin Pay 
 
 Wire format and security model: [docs/mpp-filecoinpay.md](docs/mpp-filecoinpay.md).
 
+### Quote rate limits (in process)
+
+Every `GET /piece/…` (including `Authorization: Payment`, so junk Payment cannot bypass) is capped **before** Hyperion lookup, payment settle, the upstream size `HEAD`, and the SQLite insert:
+
+| Scope | Default | Flag |
+|-------|---------|------|
+| Per client key / minute | **300** | `--piece-get-rate-per-ip` (`0` disables) |
+| Whole process / minute | **30000** | `--piece-get-rate-global` (`0` disables) |
+
+**Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. Hops may be bare IPs or `ip:port` / `[ipv6]:port`; an unparseable hop stops the walk (fallback to peer) so client-forged left-hand values are ignored. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
+
+Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. `HEAD /piece/…` and `/health` are **not** covered.
+
+**Misconfig trap:** SNI/stream passthrough (no L7 headers) makes every client look like the proxy IP and share one per-IP budget — terminate TLS (or forward real client IP) before `sp-proxy`.
+
 ### Recommended external controls
 
 Deploy `sp-proxy` behind infrastructure that provides:
 
-- **TLS termination** — protect payment credentials in transit (MITM prevention).
-- **Rate limiting** — the unauthenticated quote path (upstream `HEAD` probe + SQLite quote insert per anonymous `GET`) is relatively expensive; limit per client IP or API key at your reverse proxy, CDN, or API gateway (for example nginx `limit_req`, Cloudflare, or an AWS WAF rule).
+- **TLS termination** — protect payment credentials in transit (MITM prevention). The binary does not terminate TLS. Prefer L7 proxying so client IPs reach the quote limiter (see `--trusted-proxy`).
+- **Broader edge rate / connection limits** — still useful for SYN/connection floods, unpaid `HEAD` probes, and tighter or distributed caps than the in-process quote limiter (for example nginx `limit_req` / `limit_conn`, Cloudflare, or an AWS WAF rule).
 - **Network policy** (optional) — restrict who can reach the public listen address if the SP should not be openly quotable.
-
-The service intentionally does not implement TLS or rate limiting itself; those belong at the internet edge.
 
 ---
 

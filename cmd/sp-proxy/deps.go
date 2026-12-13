@@ -33,7 +33,7 @@ type listenFunc func(addr string, handler http.Handler) error
 var (
 	proxyOpenStore       openStoreFunc       = sqlitestore.OpenStore
 	proxyNewFilpayClient newFilpayClientFunc = defaultProxyFilpayClient
-	proxyListenAndServe  listenFunc          = http.ListenAndServe
+	proxyListenAndServe  listenFunc          = serveProxy
 )
 
 func defaultProxyFilpayClient(

@@ -396,7 +396,7 @@ func parsePiecePath(path string) (string, bool) {
 		return "", false
 	}
 	cid := strings.TrimPrefix(path, "/piece/")
-	if cid == "" || strings.Contains(cid, "/") {
+	if !mpp.ValidPieceCID(cid) {
 		return "", false
 	}
 	return cid, true

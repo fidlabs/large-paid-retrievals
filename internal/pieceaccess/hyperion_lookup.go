@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/fidlabs/paid-retrievals/internal/mpp"
 )
 
 const (
@@ -19,6 +20,10 @@ const (
 	DefaultHyperionBaseURL = "https://hyperion.allocator.tech"
 	hyperionDealsPageLimit = 100
 	hyperionDealsMaxPages  = 1000 // safety cap against broken pagination
+	// defaultHyperionLookupTimeout bounds every page of one pieceCid lookup.
+	// The per-request HTTP client timeout is not enough: pagination could otherwise
+	// hold the public handler for up to maxPages * client timeout.
+	defaultHyperionLookupTimeout = 30 * time.Second
 )
 
 // HyperionLookupConfig configures HTTP lookup against Hyperion GET /po-rep/deals.
@@ -26,13 +31,17 @@ type HyperionLookupConfig struct {
 	BaseURL    string // e.g. https://hyperion.allocator.tech or http://127.0.0.1:23300
 	ProviderID uint64 // required; passed as providerId=f0… and enforced client-side
 	HTTPClient *http.Client
+	// LookupTimeout bounds the whole pieceCid lookup, including pagination.
+	// Zero uses defaultHyperionLookupTimeout.
+	LookupTimeout time.Duration
 }
 
 // HyperionLookup resolves PoRep deals via Hyperion pieceCid query, scoped to one provider.
 type HyperionLookup struct {
-	baseURL    string
-	providerID uint64
-	client     *http.Client
+	baseURL       string
+	providerID    uint64
+	client        *http.Client
+	lookupTimeout time.Duration
 }
 
 // NewHyperionLookup prepares an HTTP DealLookup against Hyperion.
@@ -51,10 +60,15 @@ func NewHyperionLookup(cfg HyperionLookupConfig) (*HyperionLookup, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 30 * time.Second}
 	}
+	lookupTimeout := cfg.LookupTimeout
+	if lookupTimeout <= 0 {
+		lookupTimeout = defaultHyperionLookupTimeout
+	}
 	return &HyperionLookup{
-		baseURL:    base,
-		providerID: cfg.ProviderID,
-		client:     hc,
+		baseURL:       base,
+		providerID:    cfg.ProviderID,
+		client:        hc,
+		lookupTimeout: lookupTimeout,
 	}, nil
 }
 
@@ -78,6 +92,12 @@ func (c *HyperionLookup) LookupByPieceCID(ctx context.Context, pieceCID string, 
 	if pieceCID == "" {
 		return nil, fmt.Errorf("pieceaccess: empty piece CID")
 	}
+	if !mpp.ValidPieceCID(pieceCID) {
+		return nil, fmt.Errorf("pieceaccess: invalid piece CID")
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, c.lookupTimeout)
+	defer cancel()
 
 	out := make([]*Deal, 0)
 	for pageNum := 1; pageNum <= hyperionDealsMaxPages; pageNum++ {

@@ -85,6 +85,7 @@ type Config struct {
 	FilecoinPay     FilecoinPaySettler
 	Logger          *slog.Logger
 	Store           DealStore
+	QuoteLimit      QuoteLimitConfig
 }
 
 type settlementLockEntry struct {
@@ -98,6 +99,7 @@ type RetrievalService struct {
 
 	settleMu    sync.Mutex
 	settleLocks map[string]*settlementLockEntry
+	quotes      *quoteLimiter
 }
 
 func NewRetrievalService(cfg Config) *RetrievalService {
@@ -112,6 +114,7 @@ func NewRetrievalService(cfg Config) *RetrievalService {
 		cfg:         cfg,
 		logger:      logger,
 		settleLocks: make(map[string]*settlementLockEntry),
+		quotes:      newQuoteLimiter(cfg.QuoteLimit),
 	}
 }
 

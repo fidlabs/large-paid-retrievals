@@ -4,12 +4,9 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"regexp"
 
 	"github.com/fidlabs/paid-retrievals/internal/mpp"
 )
-
-var cidPattern = regexp.MustCompile(`^[a-zA-Z0-9._:-]{8,256}$`)
 
 const (
 	problemBase = "https://paymentauth.org/problems/"
@@ -43,6 +40,8 @@ func writeProblem(w http.ResponseWriter, status int, code, detail string) {
 		title = "Invalid Payment Challenge"
 	case "payment-unavailable":
 		title = "Payment Temporarily Unavailable"
+	case "rate-limited":
+		title = "Too Many Requests"
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
@@ -58,6 +57,7 @@ func failPaymentRequired(w http.ResponseWriter, r *http.Request, deal *Deal, log
 	if deal != nil {
 		issueChallengeForDeal(w, r, deal, logger)
 	} else {
+		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("WWW-Authenticate", mpp.AuthScheme+` realm="`+mpp.RealmPrefix+r.Host+`", method="`+mpp.MethodID+`", intent="`+mpp.IntentID+`"`)
 	}
 	status := http.StatusPaymentRequired
