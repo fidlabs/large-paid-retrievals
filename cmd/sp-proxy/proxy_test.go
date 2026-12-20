@@ -599,6 +599,12 @@ func TestRunProxyAppValidation(t *testing.T) {
 	if err := runProxyApp(settings); err == nil {
 		t.Fatal("expected db retention shorter than paid-access TTL error")
 	}
+
+	settings.DBRetention = 0
+	settings.PorepHyperionCacheTTL = time.Nanosecond
+	if err := runProxyApp(settings); err == nil || !strings.Contains(err.Error(), "--porep-hyperion-cache-ttl") {
+		t.Fatalf("expected cache TTL error, got %v", err)
+	}
 }
 
 func TestNewPorepDealLookupRequiresProviderID(t *testing.T) {
@@ -628,6 +634,15 @@ func TestNewPorepDealLookupRequiresProviderID(t *testing.T) {
 		t.Fatalf("got lookup=%v err=%v", lookup, err)
 	}
 	closeFn()
+
+	_, _, err = newPorepDealLookup(context.Background(), proxyAppSettings{
+		PorepHyperionURL:      "http://127.0.0.1:23300",
+		PorepProviderID:       1004,
+		PorepHyperionCacheTTL: 40 * time.Millisecond,
+	}, testLogger())
+	if err == nil || !strings.Contains(err.Error(), "--porep-hyperion-cache-ttl") {
+		t.Fatalf("expected cache TTL floor error, got %v", err)
+	}
 }
 
 func TestRequireVoucherDomainPin(t *testing.T) {

@@ -15,15 +15,35 @@ import (
 const (
 	// DefaultHyperionCacheTTL is the in-process Hyperion lookup cache lifetime.
 	DefaultHyperionCacheTTL = 60 * time.Second
+	// MinHyperionCacheTTL is the shortest TTL sp-proxy accepts when caching is on.
+	MinHyperionCacheTTL = time.Second
 	// DefaultHyperionCacheMaxEntries bounds cached piece CIDs so a unique-CID
 	// flood cannot grow the process without limit.
 	DefaultHyperionCacheMaxEntries = 4096
+	// minExpirableCacheTTL is the shortest positive TTL hashicorp expirable
+	// LRU can run. NewLRU starts a cleanup ticker at ttl/100; below 100ns that
+	// interval truncates to zero and the background goroutine panics.
+	minExpirableCacheTTL = 100 * time.Nanosecond
 )
+
+// ValidateHyperionCacheTTL rejects positive TTLs shorter than MinHyperionCacheTTL.
+// Zero or negative disables caching.
+func ValidateHyperionCacheTTL(ttl time.Duration) error {
+	if ttl <= 0 {
+		return nil
+	}
+	if ttl < MinHyperionCacheTTL {
+		return fmt.Errorf("Hyperion cache TTL %s must be >= %s, or 0 to disable", ttl, MinHyperionCacheTTL)
+	}
+	return nil
+}
 
 // CachedDealLookupConfig configures a short-lived DealLookup cache.
 type CachedDealLookupConfig struct {
 	// TTL is how long a successful or not-found result is reused.
 	// Zero or negative disables caching and returns the inner lookup unchanged.
+	// Positive values below 100ns are rejected: the expirable LRU cleanup
+	// ticker would panic. sp-proxy also requires MinHyperionCacheTTL.
 	TTL time.Duration
 	// MaxEntries is the LRU size. Zero or negative uses DefaultHyperionCacheMaxEntries.
 	MaxEntries int
@@ -58,6 +78,9 @@ func NewCachedDealLookup(inner DealLookup, cfg CachedDealLookupConfig) (DealLook
 	}
 	if cfg.TTL <= 0 {
 		return inner, nil
+	}
+	if cfg.TTL < minExpirableCacheTTL {
+		return nil, fmt.Errorf("pieceaccess: cache TTL %s must be >= %s, or 0 to disable", cfg.TTL, minExpirableCacheTTL)
 	}
 	maxEntries := cfg.MaxEntries
 	if maxEntries <= 0 {

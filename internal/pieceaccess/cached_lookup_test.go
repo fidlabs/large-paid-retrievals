@@ -85,6 +85,37 @@ func TestNewCachedDealLookupDisabledReturnsInner(t *testing.T) {
 	}
 }
 
+func TestNewCachedDealLookupRejectsSub100nsTTL(t *testing.T) {
+	t.Parallel()
+	inner := &stubCacheLookup{deals: []*Deal{{DealID: "1"}}}
+	for _, ttl := range []time.Duration{time.Nanosecond, 99 * time.Nanosecond} {
+		if _, err := NewCachedDealLookup(inner, CachedDealLookupConfig{TTL: ttl}); err == nil {
+			t.Fatalf("TTL %s: expected error", ttl)
+		}
+	}
+	lookup, err := NewCachedDealLookup(inner, CachedDealLookupConfig{TTL: 100 * time.Nanosecond, MaxEntries: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lookup == nil {
+		t.Fatal("expected cache at 100ns library minimum")
+	}
+}
+
+func TestValidateHyperionCacheTTL(t *testing.T) {
+	t.Parallel()
+	for _, ttl := range []time.Duration{0, -time.Second, MinHyperionCacheTTL, DefaultHyperionCacheTTL} {
+		if err := ValidateHyperionCacheTTL(ttl); err != nil {
+			t.Fatalf("TTL %s: %v", ttl, err)
+		}
+	}
+	for _, ttl := range []time.Duration{time.Nanosecond, 40 * time.Millisecond, MinHyperionCacheTTL - time.Nanosecond} {
+		if err := ValidateHyperionCacheTTL(ttl); err == nil {
+			t.Fatalf("TTL %s: expected error", ttl)
+		}
+	}
+}
+
 func TestCachedDealLookupHitAndNotFound(t *testing.T) {
 	t.Parallel()
 	deal := &Deal{DealID: "7", DealType: DealTypePublic, Client: common.HexToAddress("0x1")}

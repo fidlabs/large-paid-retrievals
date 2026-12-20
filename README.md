@@ -283,7 +283,7 @@ Optional: expose **`HEAD`** on the public proxy path for client size probes (the
 | `--pay-payee-address` | Payee advertised in challenges (default: settler) |
 | `--pay-payments-address` | Optional payments contract override |
 | `--porep-hyperion-url` | Hyperion base URL for piece CID → deal lookup. Default `https://hyperion.allocator.tech`; fcss-devnet `http://127.0.0.1:23300` |
-| `--porep-hyperion-cache-ttl` | In-process Hyperion lookup cache TTL, including not-found (default `60s`, max 4096 CIDs); `0` disables |
+| `--porep-hyperion-cache-ttl` | In-process Hyperion lookup cache TTL, including not-found (default `60s`, max 4096 CIDs); must be `≥ 1s` or `0` to disable |
 | `--porep-provider-id` | Miner actor id (`f01234`, `t01234`, or `1234`). **Required**. Filters Hyperion deals to this SP — see [Miner actor ID](#miner-actor-id-porep-provider-id) |
 | `--porep-market-address` | PoRep Market `0x` for EIP-712 voucher domain pin. Overrides chain default (mainnet/Calibration from [porep-market deployments](https://github.com/fidlabs/porep-market/tree/main/deployments)). **Required on devnet** |
 | `--pay-debug`, `--verbose` | Diagnostics |
@@ -360,7 +360,7 @@ Every `GET /piece/…` (including `Authorization: Payment`, so junk Payment cann
 
 Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. `HEAD /piece/…` and `/health` are **not** covered.
 
-After the limiter, Hyperion piece/deal lookups (including not-found) are cached in process for `--porep-hyperion-cache-ttl` (default `60s`; `0` disables). Lookup transport errors are not cached.
+After the limiter, Hyperion piece/deal lookups (including not-found) are cached in process for `--porep-hyperion-cache-ttl` (default `60s`; must be `≥ 1s` or `0` to disable). Lookup transport errors are not cached.
 
 **Misconfig trap:** SNI/stream passthrough (no L7 headers) makes every client look like the proxy IP and share one per-IP budget — terminate TLS (or forward real client IP) before `sp-proxy`.
 
