@@ -55,9 +55,10 @@ type proxyAppSettings struct {
 	UpstreamHost string
 	UpstreamPort int
 
-	PorepHyperionURL   string
-	PorepProviderID    uint64
-	PorepMarketAddress string
+	PorepHyperionURL      string
+	PorepHyperionCacheTTL time.Duration
+	PorepProviderID       uint64
+	PorepMarketAddress    string
 
 	PieceGetRatePerIP  int
 	PieceGetRateGlobal int
@@ -215,8 +216,18 @@ func newPorepDealLookup(_ context.Context, settings proxyAppSettings, logger *sl
 	if err != nil {
 		return nil, nil, err
 	}
-	logger.Info("porep Hyperion lookup enabled", "hyperion_url", hyperionURL, "provider_id", settings.PorepProviderID)
-	return lookup, func() {}, nil
+	cached, err := pieceaccess.NewCachedDealLookup(lookup, pieceaccess.CachedDealLookupConfig{
+		TTL: settings.PorepHyperionCacheTTL,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info("porep Hyperion lookup enabled",
+		"hyperion_url", hyperionURL,
+		"provider_id", settings.PorepProviderID,
+		"cache_ttl", settings.PorepHyperionCacheTTL,
+	)
+	return cached, func() {}, nil
 }
 
 const (

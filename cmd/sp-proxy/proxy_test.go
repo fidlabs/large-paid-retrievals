@@ -612,7 +612,8 @@ func TestNewPorepDealLookupRequiresProviderID(t *testing.T) {
 	}
 
 	lookup, closeFn, err := newPorepDealLookup(context.Background(), proxyAppSettings{
-		PorepProviderID: 1004,
+		PorepProviderID:       1004,
+		PorepHyperionCacheTTL: pieceaccess.DefaultHyperionCacheTTL,
 	}, testLogger())
 	if err != nil || lookup == nil {
 		t.Fatalf("empty Hyperion URL should default to mainnet: lookup=%v err=%v", lookup, err)

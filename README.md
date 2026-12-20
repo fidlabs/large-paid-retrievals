@@ -283,11 +283,12 @@ Optional: expose **`HEAD`** on the public proxy path for client size probes (the
 | `--pay-payee-address` | Payee advertised in challenges (default: settler) |
 | `--pay-payments-address` | Optional payments contract override |
 | `--porep-hyperion-url` | Hyperion base URL for piece CID → deal lookup. Default `https://hyperion.allocator.tech`; fcss-devnet `http://127.0.0.1:23300` |
+| `--porep-hyperion-cache-ttl` | In-process Hyperion lookup cache TTL, including not-found (default `60s`, max 4096 CIDs); `0` disables |
 | `--porep-provider-id` | Miner actor id (`f01234`, `t01234`, or `1234`). **Required**. Filters Hyperion deals to this SP — see [Miner actor ID](#miner-actor-id-porep-provider-id) |
 | `--porep-market-address` | PoRep Market `0x` for EIP-712 voucher domain pin. Overrides chain default (mainnet/Calibration from [porep-market deployments](https://github.com/fidlabs/porep-market/tree/main/deployments)). **Required on devnet** |
 | `--pay-debug`, `--verbose` | Diagnostics |
 
-Piece access authorization uses [Hyperion](https://hyperion.allocator.tech) (`GET /po-rep/deals?pieceCid=…`) for `dealType` and `clientAddress`. Clients wishing to fetch private deals need `Authorization: RetrievalProof` (owner-direct or with matching `RetrievalVoucher`s).
+Piece access authorization uses [Hyperion](https://hyperion.allocator.tech) (`GET /po-rep/deals?pieceCid=…`) for `dealType` and `clientAddress`. Repeated GETs for the same piece CID reuse an in-process lookup cache (default **60s**, including not-found) so retries do not each spend a Hyperion round-trip. Lookup transport errors are not cached. Clients wishing to fetch private deals need `Authorization: RetrievalProof` (owner-direct or with matching `RetrievalVoucher`s).
 
 ### Piece access (public vs private)
 
@@ -358,6 +359,8 @@ Every `GET /piece/…` (including `Authorization: Payment`, so junk Payment cann
 **Client key:** `RemoteAddr` by default. Loopback peers (typical same-host TLS terminator) and `--trusted-proxy` CIDRs/IPs may set `X-Forwarded-For`; the rightmost hop that is not itself trusted is used. Hops may be bare IPs or `ip:port` / `[ipv6]:port`; an unparseable hop stops the walk (fallback to peer) so client-forged left-hand values are ignored. IPv6 addresses are bucketed by **/64**. Spoofed XFF from untrusted peers is ignored.
 
 Over limit → **HTTP 429** with `Retry-After` and `Cache-Control: no-store`. `HEAD /piece/…` and `/health` are **not** covered.
+
+After the limiter, Hyperion piece/deal lookups (including not-found) are cached in process for `--porep-hyperion-cache-ttl` (default `60s`; `0` disables). Lookup transport errors are not cached.
 
 **Misconfig trap:** SNI/stream passthrough (no L7 headers) makes every client look like the proxy IP and share one per-IP budget — terminate TLS (or forward real client IP) before `sp-proxy`.
 
