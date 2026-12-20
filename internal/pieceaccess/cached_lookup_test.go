@@ -93,12 +93,12 @@ func TestNewCachedDealLookupRejectsSub100nsTTL(t *testing.T) {
 			t.Fatalf("TTL %s: expected error", ttl)
 		}
 	}
-	lookup, err := NewCachedDealLookup(inner, CachedDealLookupConfig{TTL: 100 * time.Nanosecond, MaxEntries: 8})
+	lookup, err := NewCachedDealLookup(inner, CachedDealLookupConfig{TTL: MinHyperionCacheTTL, MaxEntries: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if lookup == nil {
-		t.Fatal("expected cache at 100ns library minimum")
+		t.Fatal("expected cache at 1s production minimum")
 	}
 }
 
