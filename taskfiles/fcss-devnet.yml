@@ -74,7 +74,7 @@ tasks:
         source ./scripts/devnet-env.sh
         summary="{{.SEED_SUMMARY}}"
         [[ -f "${summary}" ]] || { echo "missing ${summary} (run just seed-deals in FCSS-devnet)" >&2; exit 1; }
-        cid="$(jq -r '.[] | select(.slot=="c1-private") | .pieces[] | select(.pieceType=="data") | .pieceCid' "${summary}")"
+        cid="$(jq -r '[.[] | select(.slot=="c1-private") | .pieces[] | select(.pieceType=="data") | .pieceCid][0] // empty' "${summary}")"
         [[ -n "${cid}" && "${cid}" != "null" ]] || { echo "c1-private data piece missing in summary" >&2; exit 1; }
         echo "** HEAD Curio piece ${cid} via ${SP_PROXY_UPSTREAM_HOST}:${SP_PROXY_UPSTREAM_PORT}"
         curl -fsS --head "http://${SP_PROXY_UPSTREAM_HOST}:${SP_PROXY_UPSTREAM_PORT}/piece/${cid}" \
