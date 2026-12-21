@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,7 +9,7 @@ import (
 
 func TestParallelDownloadFailedNoOp(t *testing.T) {
 	const cid = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbj"
-	pui := newParallelDownloadProgress(&bytes.Buffer{}, []string{cid})
+	pui := newParallelDownloadProgress(&syncBuffer{}, []string{cid})
 	ui := pui.bind(cid, true)
 	ui.DownloadStart(cid, "http://127.0.0.1/piece", 32<<30, true, 0)
 	ui.DownloadFailed(cid)
@@ -28,7 +27,7 @@ func TestParallelProgressFailureLinesStayShort(t *testing.T) {
 		cid0 = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbj"
 		cid1 = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbk"
 	)
-	var buf bytes.Buffer
+	var buf syncBuffer
 	pui := newParallelDownloadProgress(&buf, []string{cid0, cid1})
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -77,7 +76,7 @@ func TestParallelProgressStaggeredFailuresNoDuplicateBlock(t *testing.T) {
 		cid2 = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbm"
 		cid3 = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbn"
 	)
-	var buf bytes.Buffer
+	var buf syncBuffer
 	pui := newParallelDownloadProgress(&buf, []string{cid0, cid1, cid2, cid3})
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -119,7 +118,7 @@ func extractLastParallelBlock(out string, pieceCount int) string {
 
 func TestParallelProgressFreezesWhenAllTerminal(t *testing.T) {
 	const cid = "baga6ea4seaqchqdzwxltukzwbtajfugthjhikv2ezg46qjvsevzbe7nghsxtmbj"
-	var buf bytes.Buffer
+	var buf syncBuffer
 	pui := newParallelDownloadProgress(&buf, []string{cid})
 	stop := make(chan struct{})
 	done := make(chan struct{})

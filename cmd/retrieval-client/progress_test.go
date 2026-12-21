@@ -10,7 +10,7 @@ import (
 )
 
 func TestLineProgressTxLifecycle(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	ui.TxSubmitted("createRail", "0xabcdef1234567890abcdef1234567890abcdef12")
 	time.Sleep(120 * time.Millisecond)
@@ -41,7 +41,7 @@ func lastSpinnerRedraw(out string) string {
 }
 
 func TestDownloadHeadersReplacesWaitingSpinner(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	const cid = "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e"
 	ui.DownloadStart(cid, "http://127.0.0.1/piece", -1, true, 0)
@@ -62,7 +62,7 @@ func TestDownloadHeadersReplacesWaitingSpinner(t *testing.T) {
 }
 
 func TestLineProgressPaidDownloadUnknownTotal(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	const cid = "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e"
 	ui.DownloadStart(cid, "http://127.0.0.1/piece", -1, true, 0)
@@ -80,7 +80,7 @@ func TestLineProgressPaidDownloadUnknownTotal(t *testing.T) {
 }
 
 func TestLineProgressDownloadFailed(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	const cid = "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e"
 	ui.DownloadStart(cid, "http://127.0.0.1/piece", -1, true, 0)
@@ -91,7 +91,7 @@ func TestLineProgressDownloadFailed(t *testing.T) {
 }
 
 func TestLineProgressDownloadSpinner(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	ui.DownloadStart("bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e", "http://127.0.0.1/piece", -1, true, 0)
 	ui.DownloadHeaders("bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e", 32<<30)
@@ -110,7 +110,7 @@ func TestLineProgressDownloadSpinner(t *testing.T) {
 }
 
 func TestLineProgressProbeSpinner(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	ui.ProbeEndpointsStart(1, 2, "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e", 4)
 	ui.ProbeEndpointsProgress(1, 2, "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e", 2, 4)
@@ -172,7 +172,7 @@ func TestFormatDownloadProgress(t *testing.T) {
 }
 
 func TestDownloadStartShowsProbeTotalWhileWaiting(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	const cid = "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e"
 	const probeTotal = 8 << 30
@@ -229,7 +229,7 @@ func TestDownloadProgressStateOnAttemptBeforeBytes(t *testing.T) {
 }
 
 func TestDownloadAttemptUpdatesSpinnerWithoutNewDownloadLine(t *testing.T) {
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	const cid = "bafkreidcbkgxoddug6vawnjrzb4aaublfn46sd2rvxnykbxkkarke7y76e"
 	ui.DownloadStart(cid, "http://127.0.0.1/piece", 8<<30, true, 0)

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 )
 
 type stubLookup struct {
+	mu    sync.Mutex
 	deal  *pieceaccess.Deal
 	deals []*pieceaccess.Deal
 	err   error
@@ -28,6 +30,8 @@ type stubLookup struct {
 }
 
 func (s *stubLookup) LookupByPieceCID(_ context.Context, pieceCID string, _ common.Address) ([]*pieceaccess.Deal, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.cid = pieceCID
 	if s.err != nil {
 		return nil, s.err
@@ -39,6 +43,12 @@ func (s *stubLookup) LookupByPieceCID(_ context.Context, pieceCID string, _ comm
 		return []*pieceaccess.Deal{s.deal}, nil
 	}
 	return nil, nil
+}
+
+func (s *stubLookup) lastCID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cid
 }
 
 func TestMiddlewarePassthrough(t *testing.T) {
@@ -195,8 +205,8 @@ func TestMiddlewareLookupLogsDeal(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if lookup.cid != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
-		t.Fatalf("lookup cid = %q", lookup.cid)
+	if lookup.lastCID() != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
+		t.Fatalf("lookup cid = %q", lookup.lastCID())
 	}
 	if gotDeal == nil || gotDeal.DealID != "7" {
 		t.Fatalf("context deal = %+v", gotDeal)
@@ -296,8 +306,8 @@ func TestMiddlewareLookupErrorHEADAllowed(t *testing.T) {
 	if !called || rec.Code != http.StatusOK {
 		t.Fatalf("called=%v code=%d", called, rec.Code)
 	}
-	if lookup.cid != "" {
-		t.Fatalf("HEAD must not call Hyperion; lookup cid=%q", lookup.cid)
+	if lookup.lastCID() != "" {
+		t.Fatalf("HEAD must not call Hyperion; lookup cid=%q", lookup.lastCID())
 	}
 }
 
@@ -316,8 +326,8 @@ func TestMiddlewareHEADSkipsCredentialAndLookup(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("HEAD with bad proof must stay unrestricted; code=%d body=%s", rec.Code, rec.Body.String())
 	}
-	if lookup.cid != "" {
-		t.Fatalf("HEAD must not call Hyperion; lookup cid=%q", lookup.cid)
+	if lookup.lastCID() != "" {
+		t.Fatalf("HEAD must not call Hyperion; lookup cid=%q", lookup.lastCID())
 	}
 }
 
@@ -873,8 +883,8 @@ func TestMiddlewareSkipsNonPiecePaths(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if !called || lookup.cid != "" {
-		t.Fatalf("called=%v lookupCid=%q", called, lookup.cid)
+	if !called || lookup.lastCID() != "" {
+		t.Fatalf("called=%v lookupCid=%q", called, lookup.lastCID())
 	}
 }
 

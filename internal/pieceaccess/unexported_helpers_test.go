@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -391,14 +392,23 @@ func TestAuthTokensForSchemeEdge(t *testing.T) {
 }
 
 type countingLookup struct {
+	mu    sync.Mutex
 	calls int
 	cid   string
 }
 
 func (c *countingLookup) LookupByPieceCID(_ context.Context, pieceCID string, _ common.Address) ([]*Deal, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.calls++
 	c.cid = pieceCID
 	return nil, ErrDealNotFound
+}
+
+func (c *countingLookup) snapshot() (int, string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.calls, c.cid
 }
 
 func TestMiddlewareSkipsLookupForInvalidPieceCID(t *testing.T) {
@@ -414,14 +424,14 @@ func TestMiddlewareSkipsLookupForInvalidPieceCID(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, bad, nil)
 		h.ServeHTTP(httptest.NewRecorder(), req)
 	}
-	if lookup.calls != 0 {
-		t.Fatalf("lookup calls=%d", lookup.calls)
+	if calls, _ := lookup.snapshot(); calls != 0 {
+		t.Fatalf("lookup calls=%d", calls)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/piece/baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli", nil)
 	h.ServeHTTP(httptest.NewRecorder(), req)
-	if lookup.calls != 1 || lookup.cid != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
-		t.Fatalf("calls=%d cid=%q", lookup.calls, lookup.cid)
+	if calls, cid := lookup.snapshot(); calls != 1 || cid != "baga6ea4seaqnhyk3yemnz3mhbfuvqe6jaknhhwtqc633pobzs5adasnwnfgyuli" {
+		t.Fatalf("calls=%d cid=%q", calls, cid)
 	}
 	if upstream != 4 {
 		t.Fatalf("upstream hits=%d", upstream)
