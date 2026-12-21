@@ -264,6 +264,8 @@ serve a private piece on error).
 
 Hyperion deal lookup remains **always enabled**. `--porep-hyperion-url` defaults to
 `https://hyperion.allocator.tech`. `--porep-provider-id` is **required**.
+Successful and not-found lookups are cached in process for `--porep-hyperion-cache-ttl`
+(default `60s`; must be `≥ 1s` or `0` to disable).
 
 `sp-proxy` **always** pins EIP-712 `chainId` (from the pay RPC) and `verifyingContract` (PoRep
 Market). Startup fails if the market address cannot be resolved:
