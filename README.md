@@ -435,8 +435,10 @@ This pool bookkeeping is an **interim SP-side layer**: it ties MPP credentials t
 ```bash
 go build -o bin/ ./cmd/retrieval-client ./cmd/sp-proxy
 go test ./...
+go test -race ./...
 task test          # coverage report
-task ci            # fmt, vet, lint, test, vuln
+task test:race     # race detector
+task ci            # fmt, vet, lint, test, race, vuln
 ```
 
 **E2E (shell):**

@@ -116,6 +116,13 @@ tasks:
         bash scripts/coverage-summary.sh coverage.out .task/coverage-test.log
       - go tool cover -html=coverage.out -o coverage.html
 
+  test:race:
+    desc: Run unit tests with the race detector
+    deps:
+      - bootstrap
+    cmds:
+      - go test -race ./...
+
   lint:
     desc: Run golangci-lint
     deps:
@@ -144,6 +151,7 @@ tasks:
       - task fmt:check
       - task vet
       - task test
+      - task test:race
       - task lint
       - task build
       - task vuln

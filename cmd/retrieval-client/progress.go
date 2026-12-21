@@ -64,10 +64,12 @@ func (noopProgress) DownloadFailed(string)                             {}
 func (noopProgress) DownloadDone(string, string)                       {}
 
 type lineProgress struct {
-	out io.Writer
+	out   io.Writer
+	outMu sync.Mutex
 
 	spinMu    sync.Mutex
 	spinDone  chan struct{}
+	spinWG    sync.WaitGroup
 	spinKind  spinnerKind
 	spinFrame int
 
@@ -101,22 +103,28 @@ func newProgressUI(out io.Writer, noProgress bool) ProgressUI {
 
 func (p *lineProgress) Enabled() bool { return true }
 
+func (p *lineProgress) printf(format string, args ...any) {
+	p.outMu.Lock()
+	defer p.outMu.Unlock()
+	fmt.Fprintf(p.out, format, args...)
+}
+
 func (p *lineProgress) Phase(msg string) {
 	p.stopSpinner()
-	fmt.Fprintf(p.out, "→ %s\n", msg)
+	p.printf("→ %s\n", msg)
 }
 
 func (p *lineProgress) PieceProbe(index, total int, cid, detail string) {
 	if detail == "" {
-		fmt.Fprintf(p.out, "→ piece %d/%d: %s\n", index, total, shortCID(cid))
+		p.printf("→ piece %d/%d: %s\n", index, total, shortCID(cid))
 		return
 	}
-	fmt.Fprintf(p.out, "→ piece %d/%d: %s — %s\n", index, total, shortCID(cid), detail)
+	p.printf("→ piece %d/%d: %s — %s\n", index, total, shortCID(cid), detail)
 }
 
 func (p *lineProgress) TxSubmitted(op, txHash string) {
 	p.stopSpinner()
-	fmt.Fprintf(p.out, "→ %s submitted %s\n", op, shortTxHash(txHash))
+	p.printf("→ %s submitted %s\n", op, shortTxHash(txHash))
 	p.startSpinner(spinnerTx, func() {
 		p.spinOp = op
 		p.spinHash = txHash
@@ -128,7 +136,7 @@ func (p *lineProgress) TxWaiting(string, string, time.Duration) {}
 
 func (p *lineProgress) ProbeEndpointsStart(pieceIndex, pieceTotal int, cid string, endpointCount int) {
 	p.stopSpinner()
-	fmt.Fprintf(p.out, "→ piece %d/%d: %s — probing %d endpoint(s)\n", pieceIndex, pieceTotal, shortCID(cid), endpointCount)
+	p.printf("→ piece %d/%d: %s — probing %d endpoint(s)\n", pieceIndex, pieceTotal, shortCID(cid), endpointCount)
 	p.startSpinner(spinnerProbe, func() {
 		p.probePieceIdx = pieceIndex
 		p.probePieceTotal = pieceTotal
@@ -153,17 +161,17 @@ func (p *lineProgress) ProbeEndpointsEnd(pieceIndex, pieceTotal int, cid, summar
 	if summary == "" {
 		return
 	}
-	fmt.Fprintf(p.out, "→ piece %d/%d: %s — %s\n", pieceIndex, pieceTotal, shortCID(cid), summary)
+	p.printf("→ piece %d/%d: %s — %s\n", pieceIndex, pieceTotal, shortCID(cid), summary)
 }
 
 func (p *lineProgress) TxConfirmed(op, txHash string, elapsed time.Duration, block string) {
 	p.stopSpinner()
-	fmt.Fprintf(p.out, "→ %s confirmed %s in %s (block %s)\n", op, shortTxHash(txHash), elapsed.Round(time.Second), block)
+	p.printf("→ %s confirmed %s in %s (block %s)\n", op, shortTxHash(txHash), elapsed.Round(time.Second), block)
 }
 
 func (p *lineProgress) DownloadStart(cid, url string, expectedTotal int64, paid bool, retries int) {
 	p.stopSpinner()
-	fmt.Fprintf(p.out, "→ downloading %s from %s\n", shortCID(cid), url)
+	p.printf("→ downloading %s from %s\n", shortCID(cid), url)
 	p.startSpinner(spinnerDownload, func() {
 		p.initDownloadAttemptLocked(cid, expectedTotal, paid, retries)
 	})
@@ -200,10 +208,10 @@ func (p *lineProgress) DownloadDone(cid, path string) {
 	p.spinMu.Unlock()
 	p.stopSpinner()
 	if retries > 0 {
-		fmt.Fprintf(p.out, "→ stored %s (after %d retries)\n", path, retries)
+		p.printf("→ stored %s (after %d retries)\n", path, retries)
 		return
 	}
-	fmt.Fprintf(p.out, "→ stored %s\n", path)
+	p.printf("→ stored %s\n", path)
 }
 
 func (p *lineProgress) initDownloadAttemptLocked(cid string, expectedTotal int64, paid bool, retries int) {
@@ -226,7 +234,11 @@ func (p *lineProgress) startSpinner(kind spinnerKind, init func()) {
 	init()
 	done := make(chan struct{})
 	p.spinDone = done
-	go p.runSpinner(done)
+	p.spinWG.Add(1)
+	go func() {
+		defer p.spinWG.Done()
+		p.runSpinner(done)
+	}()
 }
 
 func (p *lineProgress) runSpinner(done <-chan struct{}) {
@@ -296,19 +308,21 @@ func (p *lineProgress) redrawSpinnerLine() {
 
 // writeSpinnerLine clears the full terminal row and redraws the spinner (caller holds spinMu).
 func (p *lineProgress) writeSpinnerLine(frame, line string) {
-	fmt.Fprintf(p.out, "\r\033[2K  %s %s", frame, line)
+	p.printf("\r\033[2K  %s %s", frame, line)
 }
 
 func (p *lineProgress) stopSpinner() {
 	p.spinMu.Lock()
-	defer p.spinMu.Unlock()
 	if p.spinDone == nil {
+		p.spinMu.Unlock()
 		return
 	}
 	close(p.spinDone)
 	p.spinDone = nil
 	p.spinKind = spinnerNone
-	fmt.Fprint(p.out, "\r\033[2K")
+	p.spinMu.Unlock()
+	p.spinWG.Wait()
+	p.printf("\r\033[2K")
 }
 
 func shortCID(cid string) string {

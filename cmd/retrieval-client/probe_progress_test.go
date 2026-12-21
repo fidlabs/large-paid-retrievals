@@ -73,7 +73,7 @@ func TestProbeCallbackFor(t *testing.T) {
 	if probeCallbackFor(noopProgress{}, 1, 2) != nil {
 		t.Fatal("disabled UI should not install probe callback")
 	}
-	var buf bytes.Buffer
+	var buf syncBuffer
 	ui := &lineProgress{out: &buf, dl: downloadProgressState{total: -1}}
 	cb := probeCallbackFor(ui, 2, 5)
 	if cb == nil {
