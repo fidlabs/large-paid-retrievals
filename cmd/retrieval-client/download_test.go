@@ -236,7 +236,7 @@ func TestDownloadCARReportsContentLengthHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	prog := &captureDownloadProgress{}
-	err = downloadCAR(http.DefaultClient, base, cid, "/piece/"+cid, "", "", t.TempDir(), 99, prog, false, nil)
+	err = downloadCAR(http.DefaultClient, base, cid, "/piece/"+cid, "", "", t.TempDir(), wantLen, prog, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
