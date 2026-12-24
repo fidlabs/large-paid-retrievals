@@ -135,7 +135,7 @@ If any check fails:
 
 ### Quote rate limits and external controls
 
-`sp-proxy` rate-limits every **`GET /piece/…`** (including Payment-bearing requests) in process **before** Hyperion, payment settle, upstream `HEAD`, and quote insert. Defaults: **300/minute** per client key (`--piece-get-rate-per-ip`) and **30000/minute** process-wide (`--piece-get-rate-global`); `0` disables a dimension. Client key is `RemoteAddr`, or `X-Forwarded-For` when the peer is loopback or listed in `--trusted-proxy` (unparseable hops stop the walk; IPv6 **/64**). Over limit → **429** + `Retry-After`. `HEAD /piece/…` and `/health` are not included.
+`sp-proxy` rate-limits every **`GET /piece/…`** (including Payment-bearing requests) in process **before** Hyperion, payment settle, upstream `HEAD`, and quote insert. Defaults: **300/minute** per client key (`--piece-get-rate-per-ip`) and **30000/minute** process-wide (`--piece-get-rate-global`); `0` disables a dimension. Client key is `RemoteAddr`, or `X-Forwarded-For` when the peer is loopback or listed in `--trusted-proxy` (unparseable hops stop the walk; IPv6 **/64**). Over limit → **429** + `Retry-After`. `HEAD /piece/…` and `/health` are not included. After the limiter, Hyperion piece/deal lookups (including not-found) are cached in process for **`--porep-hyperion-cache-ttl`** (default **60s**; must be **≥ 1s** or `0` to disable).
 
 Still deploy behind **TLS termination** (L7, not SNI/stream-only) and optional **edge** rate/connection limits for SYN floods, unpaid `HEAD` traffic, multi-instance deployments, and tighter policies than the process defaults.
 

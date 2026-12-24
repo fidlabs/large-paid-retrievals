@@ -132,9 +132,13 @@ tasks:
         c3_addr="$(cast wallet address --private-key "0x$(tr -d '\n' <"${c3_key}")")"
         [[ -n "${c3_addr}" && "${c3_addr}" != "null" ]] || { echo "c3 wallet missing in ${summary}" >&2; exit 1; }
 
-        c1_private_cid="$(jq -r '.[] | select(.slot=="c1-private") | .pieces[] | select(.pieceType=="data") | .pieceCid' "${summary}")"
-        c1_private_2_cid="$(jq -r '.[] | select(.slot=="c1-private-2") | .pieces[] | select(.pieceType=="data") | .pieceCid' "${summary}")"
-        c1_public_cid="$(jq -r '.[] | select(.slot=="c1-public") | .pieces[] | select(.pieceType=="data") | .pieceCid' "${summary}")"
+        # A slot may list more than one data piece; take the first CID so the URL stays a single token.
+        first_data_cid() {
+          jq -r --arg slot "$1" '[.[] | select(.slot==$slot) | .pieces[] | select(.pieceType=="data") | .pieceCid][0] // empty' "${summary}"
+        }
+        c1_private_cid="$(first_data_cid c1-private)"
+        c1_private_2_cid="$(first_data_cid c1-private-2)"
+        c1_public_cid="$(first_data_cid c1-public)"
         [[ -n "${c1_private_cid}" && "${c1_private_cid}" != "null" ]] || { echo "c1-private data CID missing" >&2; exit 1; }
         [[ -n "${c1_private_2_cid}" && "${c1_private_2_cid}" != "null" ]] || { echo "c1-private-2 data CID missing" >&2; exit 1; }
         [[ -n "${c1_public_cid}" && "${c1_public_cid}" != "null" ]] || { echo "c1-public data CID missing" >&2; exit 1; }

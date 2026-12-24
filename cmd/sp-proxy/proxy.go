@@ -55,9 +55,10 @@ type proxyAppSettings struct {
 	UpstreamHost string
 	UpstreamPort int
 
-	PorepHyperionURL   string
-	PorepProviderID    uint64
-	PorepMarketAddress string
+	PorepHyperionURL      string
+	PorepHyperionCacheTTL time.Duration
+	PorepProviderID       uint64
+	PorepMarketAddress    string
 
 	PieceGetRatePerIP  int
 	PieceGetRateGlobal int
@@ -208,6 +209,9 @@ func newPorepDealLookup(_ context.Context, settings proxyAppSettings, logger *sl
 	if settings.PorepProviderID == 0 {
 		return nil, nil, fmt.Errorf("--porep-provider-id is required")
 	}
+	if err := pieceaccess.ValidateHyperionCacheTTL(settings.PorepHyperionCacheTTL); err != nil {
+		return nil, nil, fmt.Errorf("invalid --porep-hyperion-cache-ttl: %w", err)
+	}
 	lookup, err := pieceaccess.NewHyperionLookup(pieceaccess.HyperionLookupConfig{
 		BaseURL:    hyperionURL,
 		ProviderID: settings.PorepProviderID,
@@ -215,8 +219,18 @@ func newPorepDealLookup(_ context.Context, settings proxyAppSettings, logger *sl
 	if err != nil {
 		return nil, nil, err
 	}
-	logger.Info("porep Hyperion lookup enabled", "hyperion_url", hyperionURL, "provider_id", settings.PorepProviderID)
-	return lookup, func() {}, nil
+	cached, err := pieceaccess.NewCachedDealLookup(lookup, pieceaccess.CachedDealLookupConfig{
+		TTL: settings.PorepHyperionCacheTTL,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info("porep Hyperion lookup enabled",
+		"hyperion_url", hyperionURL,
+		"provider_id", settings.PorepProviderID,
+		"cache_ttl", settings.PorepHyperionCacheTTL,
+	)
+	return cached, func() {}, nil
 }
 
 const (
@@ -248,6 +262,9 @@ func runProxyApp(settings proxyAppSettings) error {
 	}
 	if err := dealstore.ValidateDBRetention(settings.DBRetention); err != nil {
 		return err
+	}
+	if err := pieceaccess.ValidateHyperionCacheTTL(settings.PorepHyperionCacheTTL); err != nil {
+		return fmt.Errorf("invalid --porep-hyperion-cache-ttl: %w", err)
 	}
 
 	store, err := proxyOpenStore(settings.DBPath)
