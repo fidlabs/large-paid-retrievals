@@ -16,7 +16,9 @@ func TestDownloadCARRejectsCleanlyFramedShortBody(t *testing.T) {
 	const cid = "bafyShortCleanFraming"
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "3")
-		w.Write([]byte("CAR"))
+		if _, err := w.Write([]byte("CAR")); err != nil {
+			t.Errorf("write short body: %v", err)
+		}
 	}))
 	defer s.Close()
 	u, _ := url.Parse(s.URL)
