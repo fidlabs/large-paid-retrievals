@@ -175,6 +175,15 @@ func downloadCAROnce(cli *http.Client, req *http.Request, cid, outDir string, ex
 			total = respTotal
 		}
 	}
+	// The probe HEAD size is the reference when known. A body whose own
+	// Content-Length disagrees, shorter or longer, is a different object or a
+	// truncated piece, so restart the file rather than save it as complete.
+	if expectedTotal >= 0 && total != expectedTotal {
+		return &retryableDownloadError{
+			err:         fmt.Errorf("download %s: response size %s does not match probe size %s", cid, formatBytes(total), formatBytes(expectedTotal)),
+			writtenByte: 0,
+		}
+	}
 	if ui.Enabled() {
 		ui.DownloadHeaders(cid, total)
 		if resumeFrom > 0 {
